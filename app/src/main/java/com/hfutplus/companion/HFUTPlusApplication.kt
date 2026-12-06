@@ -1,6 +1,7 @@
 package com.hfutplus.companion
 
 import android.app.Application
+import com.hfutplus.companion.data.campuscard.CampusCardNotifier
 import com.hfutplus.companion.data.campuscard.CampusCardSyncScheduler
 import com.hfutplus.companion.widget.WidgetUpdateScheduler
 
@@ -11,6 +12,7 @@ class HFUTPlusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        CampusCardNotifier(this).ensureChannel()
         WidgetUpdateScheduler.schedule(this)
         CampusCardSyncScheduler.schedule(this)
     }

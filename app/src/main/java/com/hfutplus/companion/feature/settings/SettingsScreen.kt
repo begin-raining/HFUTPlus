@@ -1,6 +1,11 @@
 package com.hfutplus.companion.feature.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -92,6 +98,11 @@ fun SettingsScreen(container: AppContainer) {
     var showBalanceDialog by remember { mutableStateOf(false) }
     var showCampusLoginDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) viewModel.setCampusNotifyEnabled(true)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -173,6 +184,19 @@ fun SettingsScreen(container: AppContainer) {
                 onConnect = { showCampusLoginDialog = true },
                 onRefresh = viewModel::refreshCampusCard,
                 onDisconnect = viewModel::disconnectCampusCard,
+                onToggleNotify = { enabled ->
+                    val needsPermission = enabled &&
+                        Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    if (needsPermission) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        viewModel.setCampusNotifyEnabled(enabled)
+                    }
+                },
                 onOpenRecharge = {
                     Toast.makeText(
                         context,
@@ -376,6 +400,7 @@ private fun CampusCardSection(
     onConnect: () -> Unit,
     onRefresh: () -> Unit,
     onDisconnect: () -> Unit,
+    onToggleNotify: (Boolean) -> Unit,
     onOpenRecharge: () -> Unit,
 ) {
     val low = settings.campusCardBalance != null &&
@@ -468,6 +493,23 @@ private fun CampusCardSection(
             if (sync.isConfigured) {
                 TextButton(onClick = onDisconnect) { Text("断开连接") }
             }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("低余额提醒", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "低于阈值时每天最多通知一次；需要系统通知权限。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = settings.campusNotifyEnabled,
+                onCheckedChange = onToggleNotify,
+            )
         }
         Text(
             text = "账号密码仅保存在本机 Keystore 加密存储；不会写入项目或日志。",

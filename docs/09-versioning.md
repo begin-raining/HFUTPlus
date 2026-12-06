@@ -17,7 +17,7 @@ Android 的 `versionCode` 必须单调递增；`versionName` 与 Git tag 一致�
    - `versionName` 改成新版本
 2. 更新 `CHANGELOG.md`。
 3. 构建 + 单测 + Lint。
-4. 运行 `tools/release.ps1 -Version X.Y.Z`：
+4. 运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\release.ps1 -Version X.Y.Z`：
    - 复制 APK 到 `releases/vX.Y.Z/`
    - 生成 `SHA256.txt`
    - 从模板生成 `RELEASE.md`

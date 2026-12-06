@@ -23,10 +23,19 @@
 - 待办：增删改查、优先级、截止日期、完成状态、筛选。
 - 设置：学期名称/第 1 周日期/总周数、外观（浅色/深色/跟随系统）、校园卡余额自动读取与阈值、清空本地数据。
 - 慧新易校：学号/密码登录后自动读取余额；6 小时后台刷新 + 打开应用刷新；账号密码用 Android Keystore 加密。
+- 低余额通知：低于阈值时发系统通知，每天最多一次，可在设置页开关并引导通知权限。
 - 桌面小组件：今日课程、待办数量、逾期/余额提醒。
 - 预留接口：`CampusCardGateway`、`LedgerGateway`、`AssistantGateway`、`DshBridgeGateway`。
 - 内置 **2026-2027 学年第一学期真实课表**：16 门课、30 个时间段，来自本人教务系统；首启由 `assets/timetable_2026_1.json` 解析导入。
 - 真实课表已核对：第 13 周与教务系统一致，作息时间（1-2 节 08:00-09:40 等）一致。
+
+## 版本与回退
+
+- 当前源码版本：`v0.2.0`
+- 历史可安装 APK：`releases/v0.1.0/`、`releases/v0.2.0/`（APK 不进 Git，本机留存）
+- 回退源码：`git checkout v0.1.0`
+- 回退 App：`adb install -r releases\v0.1.0\app-debug.apk`
+- 详细规范：[docs/09-versioning.md](docs/09-versioning.md)
 
 ## 快速开始
 
@@ -95,6 +104,7 @@ tools/                 构建、安装、ADB 采集脚本
 - [学习路径](docs/05-learning-path.md)
 - [API 调研记录](docs/06-api-notes.md)
 - [慧新易校自动读取](docs/08-campus-card.md)
+- [版本与回退规范](docs/09-versioning.md)
 
 ## 重要假设（需要你确认）
 

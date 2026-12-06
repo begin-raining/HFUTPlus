@@ -57,6 +57,8 @@ data class AppSettings(
     val assistantEnabled: Boolean,
     val seeded: Boolean,
     val themeMode: ThemeMode,
+    val campusNotifyEnabled: Boolean = false,
+    val lastLowBalanceNotifiedEpochDay: Long? = null,
 )
 
 data class PeriodTime(

@@ -24,8 +24,8 @@ releases/
 # 2. 构建并测试
 .\tools\build-debug.ps1
 
-# 3. 归档
-.\tools\release.ps1 -Version 0.2.0
+# 3. 归档（脚本未签名，Windows 默认策略会拦截）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\release.ps1 -Version 0.2.0
 
 # 4. 提交并打 tag
 git add .

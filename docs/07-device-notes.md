@@ -24,6 +24,7 @@
 - 最终版已覆盖安装，真实课表数据保留。
 - 慧新易校自动读取已验证：App 内输入学号/密码 → 登录 → `queryCard` → 余额 106.23 元写入设置页。
 - 账号/密码/token 只存在 `campus_card_secure.xml`，AES-GCM + Android Keystore；`run-as` 检查未发现明文。
+- 低余额通知已验证：临时把阈值调到高于余额，系统通知成功出现；随后恢复阈值 30 元。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
 
 ## 本机注意

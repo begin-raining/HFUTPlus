@@ -45,6 +45,15 @@ class SettingsViewModel(
         viewModelScope.launch { campusCardRepository.refresh() }
     }
 
+    fun setCampusNotifyEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setCampusNotifyEnabled(enabled)
+            if (enabled && campusCardRepository.isConfigured) {
+                campusCardRepository.refresh()
+            }
+        }
+    }
+
     fun disconnectCampusCard() {
         campusCardRepository.disconnect()
     }

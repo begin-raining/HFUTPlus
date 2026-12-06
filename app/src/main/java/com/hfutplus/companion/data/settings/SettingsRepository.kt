@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hfutplus.companion.core.model.AppSettings
@@ -29,6 +30,8 @@ class SettingsRepository(private val context: Context) {
         val assistantEnabled = booleanPreferencesKey("assistant_enabled")
         val seeded = booleanPreferencesKey("seeded")
         val themeMode = stringPreferencesKey("theme_mode")
+        val campusNotifyEnabled = booleanPreferencesKey("campus_notify_enabled")
+        val lastLowBalanceNotified = longPreferencesKey("last_low_balance_notified")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -53,6 +56,9 @@ class SettingsRepository(private val context: Context) {
             themeMode = preferences[Keys.themeMode]
                 ?.let { value -> ThemeMode.entries.firstOrNull { it.name == value } }
                 ?: defaults.themeMode,
+            campusNotifyEnabled = preferences[Keys.campusNotifyEnabled]
+                ?: defaults.campusNotifyEnabled,
+            lastLowBalanceNotifiedEpochDay = preferences[Keys.lastLowBalanceNotified],
         )
     }
 
@@ -84,6 +90,14 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.themeMode] = mode.name }
     }
 
+    suspend fun setCampusNotifyEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.campusNotifyEnabled] = enabled }
+    }
+
+    suspend fun markLowBalanceNotified(epochDay: Long) {
+        context.settingsDataStore.edit { it[Keys.lastLowBalanceNotified] = epochDay }
+    }
+
     companion object {
         fun defaultSettings(): AppSettings = AppSettings(
             semesterName = "2026-2027 学年第一学期",
@@ -94,6 +108,8 @@ class SettingsRepository(private val context: Context) {
             assistantEnabled = false,
             seeded = false,
             themeMode = ThemeMode.LIGHT,
+            campusNotifyEnabled = false,
+            lastLowBalanceNotifiedEpochDay = null,
         )
     }
 }

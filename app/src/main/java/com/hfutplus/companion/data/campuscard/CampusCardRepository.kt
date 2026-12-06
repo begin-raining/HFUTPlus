@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 
 data class CampusCardSyncState(
     val isConfigured: Boolean = false,
@@ -33,6 +34,7 @@ class CampusCardRepository(
     context: Context,
     private val settingsRepository: SettingsRepository,
     private val api: CampusCardApi = CampusCardApi(),
+    private val notifier: CampusCardNotifier = CampusCardNotifier(context),
 ) : CampusCardGateway {
     private val store = CampusCardSessionStore(context)
     private val mutex = Mutex()
@@ -126,8 +128,17 @@ class CampusCardRepository(
     }
 
     private suspend fun persist(snapshot: CampusCardSnapshot) {
-        val threshold = settingsRepository.settings.first().campusCardThreshold
+        val current = settingsRepository.settings.first()
+        val threshold = current.campusCardThreshold
         settingsRepository.setCampusCard(snapshot.balance, threshold)
+
+        val balance = snapshot.balance ?: return
+        if (!current.campusNotifyEnabled || balance >= threshold) return
+        val today = LocalDate.now().toEpochDay()
+        if (current.lastLowBalanceNotifiedEpochDay == today) return
+        if (notifier.notifyLowBalance(balance, threshold)) {
+            settingsRepository.markLowBalanceNotified(today)
+        }
     }
 
     private fun Throwable.userMessage(): String = when (this) {
