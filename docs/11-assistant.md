@@ -61,7 +61,12 @@ Base URL: https://api.xiaomimimo.com/v1
 模型: mimo-v2.6-pro
 ```
 
-当前版本只保存一个 Key，DeepSeek 与 MiMo 需要二选一；切换时在设置页替换 Base URL/模型/Key。
+v0.6.0 支持主用/备用两套配置，Key 分开加密保存：
+
+- 主用：DeepSeek `https://api.deepseek.com` / `deepseek-chat`
+- 备用：小米 MiMo `https://api.xiaomimimo.com/v1` / `mimo-v2.6-pro`
+
+主用失败（Key 无效、限流、断网、5xx）会自动尝试备用；回答下方标注实际使用的模型。
 
 API Key：
 
@@ -84,14 +89,16 @@ API Key：
 
 ## 隐私与写操作
 
-v0.5.0 只读：模型只给建议，不写数据库。  
-v0.6.0 才加入结构化动作提案：
+v0.5.0 只读；v0.6.0 加入结构化动作：
 
 ```json
 {"type":"add_todo","title":"整理概率论错题","due":"..."}
+{"type":"due_todo","todo_id":123,"due":"..."}
+{"type":"complete_todo","todo_id":123}
 ```
 
-必须经过用户确认才落库。
+模型只能返回提案；App 弹“确认执行这些操作？”，确认后才写入 Room。  
+本地规则模式不会产生写操作。
 
 ## 测试
 

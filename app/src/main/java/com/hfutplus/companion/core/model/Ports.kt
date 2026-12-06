@@ -1,6 +1,7 @@
 package com.hfutplus.companion.core.model
 
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * 这些接口是后续三个方向的“插座”。MVP 只提供本地实现/空实现，
@@ -48,9 +49,30 @@ data class AssistantContext(
     val now: Instant,
 )
 
+sealed interface AssistantAction {
+    data class AddTodo(
+        val title: String,
+        val notes: String = "",
+        val dueDate: LocalDate? = null,
+        val priority: TodoPriority = TodoPriority.MEDIUM,
+    ) : AssistantAction
+
+    data class SetTodoDue(
+        val todoId: Long?,
+        val title: String?,
+        val dueDate: LocalDate?,
+    ) : AssistantAction
+
+    data class CompleteTodo(
+        val todoId: Long?,
+        val title: String?,
+    ) : AssistantAction
+}
+
 data class AssistantReply(
     val content: String,
-    val suggestedActions: List<String> = emptyList(),
+    val actions: List<AssistantAction> = emptyList(),
+    val provider: String = "",
 )
 
 interface AssistantGateway {

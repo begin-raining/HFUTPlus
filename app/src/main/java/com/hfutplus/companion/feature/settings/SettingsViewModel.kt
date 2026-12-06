@@ -29,8 +29,14 @@ class SettingsViewModel(
 ) : ViewModel() {
     val campusCardState = campusCardRepository.state
     val utilityState = campusCardRepository.utilityState
-    private val _assistantKeyReady = kotlinx.coroutines.flow.MutableStateFlow(assistantKeyStore.hasKey())
-    val assistantKeyReady = _assistantKeyReady.asStateFlow()
+    private val _assistantPrimaryReady = kotlinx.coroutines.flow.MutableStateFlow(
+        assistantKeyStore.hasKey(AssistantKeyStore.SLOT_PRIMARY),
+    )
+    val assistantPrimaryReady = _assistantPrimaryReady.asStateFlow()
+    private val _assistantFallbackReady = kotlinx.coroutines.flow.MutableStateFlow(
+        assistantKeyStore.hasKey(AssistantKeyStore.SLOT_FALLBACK),
+    )
+    val assistantFallbackReady = _assistantFallbackReady.asStateFlow()
 
     val settings = settingsRepository.settings.stateIn(
         scope = viewModelScope,
@@ -59,27 +65,42 @@ class SettingsViewModel(
     }
 
     fun saveAssistantConfig(
-        baseUrl: String,
-        model: String,
-        key: String,
+        primaryBaseUrl: String,
+        primaryModel: String,
+        primaryKey: String,
+        fallbackBaseUrl: String,
+        fallbackModel: String,
+        fallbackKey: String,
+        fallbackEnabled: Boolean,
         sendCourses: Boolean,
         sendTodos: Boolean,
         sendBalance: Boolean,
         sendWeather: Boolean,
     ) {
         viewModelScope.launch {
-            settingsRepository.setAssistantConfig(baseUrl, model)
+            settingsRepository.setAssistantConfig(
+                primaryBaseUrl,
+                primaryModel,
+                fallbackBaseUrl,
+                fallbackModel,
+                fallbackEnabled,
+            )
             settingsRepository.setAssistantPrivacy(sendCourses, sendTodos, sendBalance, sendWeather)
-            if (key.isNotBlank()) {
-                assistantKeyStore.saveKey(key)
-                _assistantKeyReady.value = true
+            if (primaryKey.isNotBlank()) {
+                assistantKeyStore.saveKey(AssistantKeyStore.SLOT_PRIMARY, primaryKey)
+                _assistantPrimaryReady.value = true
+            }
+            if (fallbackKey.isNotBlank()) {
+                assistantKeyStore.saveKey(AssistantKeyStore.SLOT_FALLBACK, fallbackKey)
+                _assistantFallbackReady.value = true
             }
         }
     }
 
-    fun clearAssistantKey() {
-        assistantKeyStore.clear()
-        _assistantKeyReady.value = false
+    fun clearAssistantKeys() {
+        assistantKeyStore.clearAll()
+        _assistantPrimaryReady.value = false
+        _assistantFallbackReady.value = false
         viewModelScope.launch { settingsRepository.setAssistantEnabled(false) }
     }
 

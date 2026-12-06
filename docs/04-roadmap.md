@@ -70,8 +70,9 @@
 - [x] 模型配置：Base URL、模型名、API Key（Keystore）。
 - [x] 上下文构建：本周课程、未完成待办、余额/水电、天气、当前时间。
 - [x] 对话页：建议、计划、提醒；第 5 个底部 Tab。
-- [ ] 结构化动作：`AddTodo`、`MoveTodo`、`CreateEvent`、`SetReminder`。
-- [ ] 动作预览 + 用户确认 + 审计日志。
+- [x] 结构化动作：`AddTodo`、`SetTodoDue`、`CompleteTodo`。
+- [x] 动作预览 + 用户确认；审计日志待补。
+- [x] 主用/备用双模型（DeepSeek + MiMo）自动切换。
 - [x] 失败降级：模型不可用时使用本地规则回答。
 - [x] 隐私开关：课表/待办/余额/天气；发送前预览。
 

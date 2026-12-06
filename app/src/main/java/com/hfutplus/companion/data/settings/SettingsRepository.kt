@@ -40,6 +40,9 @@ class SettingsRepository(private val context: Context) {
         val waterThreshold = doublePreferencesKey("water_threshold")
         val assistantBaseUrl = stringPreferencesKey("assistant_base_url")
         val assistantModel = stringPreferencesKey("assistant_model")
+        val assistantFallbackBaseUrl = stringPreferencesKey("assistant_fallback_base_url")
+        val assistantFallbackModel = stringPreferencesKey("assistant_fallback_model")
+        val assistantFallbackEnabled = booleanPreferencesKey("assistant_fallback_enabled")
         val assistantSendCourses = booleanPreferencesKey("assistant_send_courses")
         val assistantSendTodos = booleanPreferencesKey("assistant_send_todos")
         val assistantSendBalance = booleanPreferencesKey("assistant_send_balance")
@@ -84,6 +87,12 @@ class SettingsRepository(private val context: Context) {
                 ?: defaults.assistantBaseUrl,
             assistantModel = preferences[Keys.assistantModel]
                 ?: defaults.assistantModel,
+            assistantFallbackBaseUrl = preferences[Keys.assistantFallbackBaseUrl]
+                ?: defaults.assistantFallbackBaseUrl,
+            assistantFallbackModel = preferences[Keys.assistantFallbackModel]
+                ?: defaults.assistantFallbackModel,
+            assistantFallbackEnabled = preferences[Keys.assistantFallbackEnabled]
+                ?: defaults.assistantFallbackEnabled,
             assistantSendCourses = preferences[Keys.assistantSendCourses]
                 ?: defaults.assistantSendCourses,
             assistantSendTodos = preferences[Keys.assistantSendTodos]
@@ -155,10 +164,21 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.waterThreshold] = value }
     }
 
-    suspend fun setAssistantConfig(baseUrl: String, model: String) {
+    suspend fun setAssistantConfig(
+        baseUrl: String,
+        model: String,
+        fallbackBaseUrl: String,
+        fallbackModel: String,
+        fallbackEnabled: Boolean,
+    ) {
         context.settingsDataStore.edit {
             it[Keys.assistantBaseUrl] = baseUrl.trim().ifBlank { "https://api.deepseek.com" }
             it[Keys.assistantModel] = model.trim().ifBlank { "deepseek-chat" }
+            it[Keys.assistantFallbackBaseUrl] =
+                fallbackBaseUrl.trim().ifBlank { "https://api.xiaomimimo.com/v1" }
+            it[Keys.assistantFallbackModel] =
+                fallbackModel.trim().ifBlank { "mimo-v2.6-pro" }
+            it[Keys.assistantFallbackEnabled] = fallbackEnabled
         }
     }
 
@@ -196,6 +216,9 @@ class SettingsRepository(private val context: Context) {
             waterThreshold = 5.0,
             assistantBaseUrl = "https://api.deepseek.com",
             assistantModel = "deepseek-chat",
+            assistantFallbackBaseUrl = "https://api.xiaomimimo.com/v1",
+            assistantFallbackModel = "mimo-v2.6-pro",
+            assistantFallbackEnabled = true,
             assistantSendCourses = true,
             assistantSendTodos = true,
             assistantSendBalance = true,

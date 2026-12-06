@@ -116,7 +116,8 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val campusCardState by viewModel.campusCardState.collectAsStateWithLifecycle()
     val utilityState by viewModel.utilityState.collectAsStateWithLifecycle()
-    val assistantKeyReady by viewModel.assistantKeyReady.collectAsStateWithLifecycle()
+    val assistantPrimaryReady by viewModel.assistantPrimaryReady.collectAsStateWithLifecycle()
+    val assistantFallbackReady by viewModel.assistantFallbackReady.collectAsStateWithLifecycle()
     val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
     val bills by container.campusCardRepository.bills.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
@@ -270,7 +271,7 @@ fun SettingsScreen(
             )
         }
         item {
-            val keyReady = assistantKeyReady
+            val keyReady = assistantPrimaryReady || assistantFallbackReady
             SettingsCard(
                 title = "AI 管家",
                 icon = Icons.Rounded.AutoAwesome,
@@ -304,8 +305,18 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("把课表、待办和余额交给私人管家", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "模型：${settings.assistantModel} · " +
-                                if (keyReady) "Key 已保存在本机 Keystore" else "还没有配置 Key",
+                            "主用：${settings.assistantModel} · " +
+                                if (assistantPrimaryReady) "Key 已保存" else "未配置 Key",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "备用：${settings.assistantFallbackModel} · " +
+                                when {
+                                    !settings.assistantFallbackEnabled -> "已关闭"
+                                    assistantFallbackReady -> "Key 已保存，失败自动切换"
+                                    else -> "未配置 Key"
+                                },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -442,14 +453,28 @@ fun SettingsScreen(
     if (showAssistantDialog) {
         AssistantConfigDialog(
             settings = settings,
-            keyConfigured = assistantKeyReady,
+            primaryKeyConfigured = assistantPrimaryReady,
+            fallbackKeyConfigured = assistantFallbackReady,
             onDismiss = { showAssistantDialog = false },
-            onSave = { base, model, key, courses, todos, balance, weather ->
-                viewModel.saveAssistantConfig(base, model, key, courses, todos, balance, weather)
+            onSave = { primaryBase, primaryModel, primaryKey, fallbackBase, fallbackModel, fallbackKey,
+                fallbackEnabled, courses, todos, balance, weather ->
+                viewModel.saveAssistantConfig(
+                    primaryBase,
+                    primaryModel,
+                    primaryKey,
+                    fallbackBase,
+                    fallbackModel,
+                    fallbackKey,
+                    fallbackEnabled,
+                    courses,
+                    todos,
+                    balance,
+                    weather,
+                )
                 showAssistantDialog = false
             },
-            onClearKey = {
-                viewModel.clearAssistantKey()
+            onClearKeys = {
+                viewModel.clearAssistantKeys()
                 showAssistantDialog = false
             },
         )
@@ -477,14 +502,29 @@ fun SettingsScreen(
 @Composable
 private fun AssistantConfigDialog(
     settings: AppSettings,
-    keyConfigured: Boolean,
+    primaryKeyConfigured: Boolean,
+    fallbackKeyConfigured: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Boolean, Boolean, Boolean, Boolean) -> Unit,
-    onClearKey: () -> Unit,
+    onSave: (
+        String, String, String,
+        String, String, String,
+        Boolean, Boolean, Boolean, Boolean, Boolean,
+    ) -> Unit,
+    onClearKeys: () -> Unit,
 ) {
-    var baseUrl by remember(settings.assistantBaseUrl) { mutableStateOf(settings.assistantBaseUrl) }
-    var model by remember(settings.assistantModel) { mutableStateOf(settings.assistantModel) }
-    var key by remember { mutableStateOf("") }
+    var primaryBase by remember(settings.assistantBaseUrl) { mutableStateOf(settings.assistantBaseUrl) }
+    var primaryModel by remember(settings.assistantModel) { mutableStateOf(settings.assistantModel) }
+    var primaryKey by remember { mutableStateOf("") }
+    var fallbackBase by remember(settings.assistantFallbackBaseUrl) {
+        mutableStateOf(settings.assistantFallbackBaseUrl)
+    }
+    var fallbackModel by remember(settings.assistantFallbackModel) {
+        mutableStateOf(settings.assistantFallbackModel)
+    }
+    var fallbackKey by remember { mutableStateOf("") }
+    var fallbackEnabled by remember(settings.assistantFallbackEnabled) {
+        mutableStateOf(settings.assistantFallbackEnabled)
+    }
     var courses by remember(settings.assistantSendCourses) { mutableStateOf(settings.assistantSendCourses) }
     var todos by remember(settings.assistantSendTodos) { mutableStateOf(settings.assistantSendTodos) }
     var balance by remember(settings.assistantSendBalance) { mutableStateOf(settings.assistantSendBalance) }
@@ -497,31 +537,74 @@ private fun AssistantConfigDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Text("主用模型", style = MaterialTheme.typography.labelMedium)
                 OutlinedTextField(
-                    value = baseUrl,
-                    onValueChange = { baseUrl = it },
-                    label = { Text("Base URL") },
+                    value = primaryBase,
+                    onValueChange = { primaryBase = it },
+                    label = { Text("主用 Base URL") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    value = model,
-                    onValueChange = { model = it },
-                    label = { Text("模型名") },
+                    value = primaryModel,
+                    onValueChange = { primaryModel = it },
+                    label = { Text("主用模型名") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    label = { Text(if (keyConfigured) "API Key（已保存，留空不修改）" else "API Key") },
+                    value = primaryKey,
+                    onValueChange = { primaryKey = it },
+                    label = {
+                        Text(if (primaryKeyConfigured) "主用 API Key（已保存，留空不修改）" else "主用 API Key")
+                    },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("备用模型", style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            "主用失败（Key/限流/断网）时自动切换",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = fallbackEnabled, onCheckedChange = { fallbackEnabled = it })
+                }
+                OutlinedTextField(
+                    value = fallbackBase,
+                    onValueChange = { fallbackBase = it },
+                    label = { Text("备用 Base URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = fallbackModel,
+                    onValueChange = { fallbackModel = it },
+                    label = { Text("备用模型名") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = fallbackKey,
+                    onValueChange = { fallbackKey = it },
+                    label = {
+                        Text(
+                            if (fallbackKeyConfigured) "备用 API Key（已保存，留空不修改）"
+                            else "备用 API Key",
+                        )
+                    },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Key 只保存在本机 Keystore；默认 DeepSeek，也可填任何 OpenAI 兼容端点。",
+                    "Key 只保存在本机 Keystore；默认主用 DeepSeek、备用小米 MiMo。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -531,15 +614,21 @@ private fun AssistantConfigDialog(
                 PrivacyRow("待办", todos) { todos = it }
                 PrivacyRow("余额/水电", balance) { balance = it }
                 PrivacyRow("天气", weather) { weather = it }
-                if (keyConfigured) {
-                    TextButton(onClick = onClearKey) { Text("清除已保存的 Key") }
+                if (primaryKeyConfigured || fallbackKeyConfigured) {
+                    TextButton(onClick = onClearKeys) { Text("清除已保存的 Key") }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(baseUrl, model, key, courses, todos, balance, weather) }) {
-                Text("保存")
-            }
+            Button(
+                onClick = {
+                    onSave(
+                        primaryBase, primaryModel, primaryKey,
+                        fallbackBase, fallbackModel, fallbackKey,
+                        fallbackEnabled, courses, todos, balance, weather,
+                    )
+                },
+            ) { Text("保存") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }

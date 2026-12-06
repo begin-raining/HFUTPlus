@@ -13,25 +13,36 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * 大模型 API Key 只保存在本机 Keystore 加密的 SharedPreferences 中。
- * 不写日志、不进 Room、不进 Git。
+ * primary = 主用（DeepSeek），fallback = 备用（MiMo）；不写日志、不进 Room、不进 Git。
  */
 class AssistantKeyStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun saveKey(key: String) {
-        prefs.edit().putString(KEY_API, encrypt(key.trim())).apply()
+    fun saveKey(slot: String, key: String) {
+        prefs.edit().putString(prefKey(slot), encrypt(key.trim())).apply()
     }
 
-    fun loadKey(): String? {
-        val key = prefs.getString(KEY_API, null)?.let(::decrypt)
-        return key?.takeIf { it.isNotBlank() }
+    fun loadKey(slot: String): String? {
+        val stored = prefs.getString(prefKey(slot), null)
+            ?: if (slot == SLOT_PRIMARY) prefs.getString(LEGACY_KEY, null) else null
+        return stored?.let(::decrypt)?.takeIf { it.isNotBlank() }
     }
 
-    fun hasKey(): Boolean = loadKey() != null
+    fun hasKey(slot: String): Boolean = loadKey(slot) != null
 
-    fun clear() {
+    fun hasAnyKey(): Boolean = hasKey(SLOT_PRIMARY) || hasKey(SLOT_FALLBACK)
+
+    fun clear(slot: String) {
+        prefs.edit().remove(prefKey(slot)).apply()
+        if (slot == SLOT_PRIMARY) prefs.edit().remove(LEGACY_KEY).apply()
+    }
+
+    fun clearAll() {
         prefs.edit().clear().apply()
     }
+
+    private fun prefKey(slot: String): String =
+        if (slot == SLOT_FALLBACK) "api_key_fallback" else "api_key_primary"
 
     private fun encrypt(value: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -70,11 +81,14 @@ class AssistantKeyStore(context: Context) {
         return generator.generateKey()
     }
 
-    private companion object {
-        const val PREFS_NAME = "assistant_secure"
-        const val KEY_API = "api_key"
-        const val KEY_ALIAS = "hfutplus_assistant_key"
-        const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
+    companion object {
+        const val SLOT_PRIMARY = "primary"
+        const val SLOT_FALLBACK = "fallback"
+
+        private const val PREFS_NAME = "assistant_secure"
+        private const val LEGACY_KEY = "api_key"
+        private const val KEY_ALIAS = "hfutplus_assistant_key"
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
 }

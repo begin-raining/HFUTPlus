@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hfutplus.companion.AppContainer
+import com.hfutplus.companion.core.model.AssistantAction
 import com.hfutplus.companion.core.design.Orange
 import com.hfutplus.companion.core.design.OrangeSoft
 import com.hfutplus.companion.core.design.headerBrush
@@ -66,6 +68,7 @@ fun AssistantScreen(
             container.assistantContextBuilder,
             container.assistantKeyStore,
             container.settingsRepository,
+            container.todoRepository,
         ),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -78,6 +81,7 @@ fun AssistantScreen(
         "还有哪些待办？",
         "电费/水控够用吗？",
         "今天要带伞吗？",
+        "加个待办：明天交概率论作业",
     )
 
     LaunchedEffect(Unit) {
@@ -273,6 +277,43 @@ fun AssistantScreen(
             },
         )
     }
+
+    if (state.pendingActions.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissActions,
+            title = { Text("确认执行这些操作？") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.pendingActions.forEach { action ->
+                        Text(describeAction(action), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "确认后才会写入本地数据库。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = viewModel::confirmActions) { Text("确认执行") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissActions) { Text("取消") }
+            },
+        )
+    }
+}
+
+private fun describeAction(action: AssistantAction): String = when (action) {
+    is AssistantAction.AddTodo -> buildString {
+        append("添加待办：${action.title}")
+        action.dueDate?.let { append("（截止 $it）") }
+        append(" · 优先级 ${action.priority.label}")
+        if (action.notes.isNotBlank()) append("\n备注：${action.notes}")
+    }
+    is AssistantAction.SetTodoDue -> "修改待办截止：${action.title ?: action.todoId} → " +
+        (action.dueDate?.toString() ?: "未指定日期")
+    is AssistantAction.CompleteTodo -> "完成待办：${action.title ?: action.todoId}"
 }
 
 @Composable
@@ -346,13 +387,20 @@ private fun MessageBubble(message: AssistantMessage) {
                     color = if (isUser) MaterialTheme.colorScheme.onPrimary
                     else MaterialTheme.colorScheme.onSurface,
                 )
-                if (!isUser && message.isLocal) {
-                    Text(
-                        "本地规则回答",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                if (!isUser) {
+                    val label = when {
+                        message.isLocal -> "本地规则回答"
+                        message.provider.isNotBlank() -> message.provider
+                        else -> ""
+                    }
+                    if (label.isNotBlank()) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                 }
             }
         }

@@ -28,7 +28,8 @@
 - 生活缴费：翡翠湖 8 号楼北楼照明电费、水控余额；阈值可调；电费/水控充值页内 WebView。
 - 校园卡充值：跳转支付宝“校园派/校园一卡通”，选择合肥工业大学翡翠湖校区。
 - 天气：课表页天气条，降雨概率高时通知带伞。
-- AI 管家：第 5 个 Tab；默认 DeepSeek/OpenAI 兼容；Key 存 Keystore；上下文预览；没 Key 也能本地回答课表/待办/余额/天气。
+- AI 管家：第 5 个 Tab；DeepSeek 主用 + MiMo 备用；Key 存 Keystore；上下文预览；没 Key 也能本地回答。
+- AI 写操作：添加待办/改截止/完成待办，必须先确认再落库。
 - 桌面小组件：今日课程、待办数量、逾期/余额提醒。
 - 预留接口：`CampusCardGateway`、`LedgerGateway`、`AssistantGateway`、`DshBridgeGateway`。
 - 内置 **2026-2027 学年第一学期真实课表**：16 门课、30 个时间段，来自本人教务系统；首启由 `assets/timetable_2026_1.json` 解析导入。
@@ -36,8 +37,8 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.5.1`
-- 历史可安装 APK：`releases/v0.1.0/`、`v0.2.0/`、`v0.3.0/`、`v0.4.0/`、`v0.5.0/`、`v0.5.1/`（APK 不进 Git，本机留存）
+- 当前源码版本：`v0.6.0`
+- 历史可安装 APK：`releases/v0.1.0/`、`v0.2.0/`、`v0.3.0/`、`v0.4.0/`、`v0.5.0/`、`v0.5.1/`、`v0.6.0/`（APK 不进 Git，本机留存）
 - 回退源码：`git checkout v0.1.0`
 - 回退 App：`adb install -r releases\v0.1.0\app-debug.apk`
 - 详细规范：[docs/09-versioning.md](docs/09-versioning.md)
