@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hfutplus.companion.core.model.AppSettings
 import com.hfutplus.companion.core.model.ThemeMode
 import com.hfutplus.companion.core.model.UtilityKind
+import com.hfutplus.companion.data.assistant.AssistantKeyStore
 import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
@@ -23,6 +24,7 @@ class SettingsViewModel(
     private val todoRepository: TodoRepository,
     private val campusCardRepository: CampusCardRepository,
     private val weatherRepository: WeatherRepository,
+    private val assistantKeyStore: AssistantKeyStore,
 ) : ViewModel() {
     val campusCardState = campusCardRepository.state
     val utilityState = campusCardRepository.utilityState
@@ -51,6 +53,27 @@ class SettingsViewModel(
 
     fun refreshUtilities() {
         viewModelScope.launch { campusCardRepository.refreshUtilities() }
+    }
+
+    fun saveAssistantConfig(
+        baseUrl: String,
+        model: String,
+        key: String,
+        sendCourses: Boolean,
+        sendTodos: Boolean,
+        sendBalance: Boolean,
+        sendWeather: Boolean,
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setAssistantConfig(baseUrl, model)
+            settingsRepository.setAssistantPrivacy(sendCourses, sendTodos, sendBalance, sendWeather)
+            if (key.isNotBlank()) assistantKeyStore.saveKey(key)
+        }
+    }
+
+    fun clearAssistantKey() {
+        assistantKeyStore.clear()
+        viewModelScope.launch { settingsRepository.setAssistantEnabled(false) }
     }
 
     fun setWeatherNotifyEnabled(enabled: Boolean) {
@@ -109,6 +132,7 @@ class SettingsViewModel(
             todoRepository: TodoRepository,
             campusCardRepository: CampusCardRepository,
             weatherRepository: WeatherRepository,
+            assistantKeyStore: AssistantKeyStore,
         ) = viewModelFactory {
             initializer {
                 SettingsViewModel(
@@ -117,6 +141,7 @@ class SettingsViewModel(
                     todoRepository,
                     campusCardRepository,
                     weatherRepository,
+                    assistantKeyStore,
                 )
             }
         }

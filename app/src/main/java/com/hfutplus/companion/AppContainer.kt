@@ -6,12 +6,14 @@ import com.hfutplus.companion.core.model.AssistantGateway
 import com.hfutplus.companion.core.model.CampusCardGateway
 import com.hfutplus.companion.core.model.DshBridgeGateway
 import com.hfutplus.companion.core.model.LedgerGateway
+import com.hfutplus.companion.data.assistant.AssistantContextBuilder
+import com.hfutplus.companion.data.assistant.AssistantKeyStore
+import com.hfutplus.companion.data.assistant.OpenAiCompatibleAssistantGateway
 import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.local.AppDatabase
 import com.hfutplus.companion.data.local.DatabaseSeeder
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
-import com.hfutplus.companion.data.repository.UnconfiguredAssistantGateway
 import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
 import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
 import com.hfutplus.companion.data.settings.SettingsRepository
@@ -40,7 +42,18 @@ class AppContainer(context: Context) {
     val campusCardGateway: CampusCardGateway = campusCardRepository
     val weatherRepository = WeatherRepository(context.applicationContext, settingsRepository)
     val ledgerGateway: LedgerGateway = UnconfiguredLedgerGateway()
-    val assistantGateway: AssistantGateway = UnconfiguredAssistantGateway()
+    val assistantKeyStore = AssistantKeyStore(context.applicationContext)
+    val assistantGateway: AssistantGateway = OpenAiCompatibleAssistantGateway(
+        settingsRepository,
+        assistantKeyStore,
+    )
+    val assistantContextBuilder = AssistantContextBuilder(
+        courseRepository,
+        todoRepository,
+        settingsRepository,
+        campusCardRepository,
+        weatherRepository,
+    )
     val dshBridgeGateway: DshBridgeGateway = UnconfiguredDshBridgeGateway()
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

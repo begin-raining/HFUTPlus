@@ -38,6 +38,12 @@ class SettingsRepository(private val context: Context) {
         val lastRainNotified = longPreferencesKey("last_rain_notified")
         val electricityThreshold = doublePreferencesKey("electricity_threshold")
         val waterThreshold = doublePreferencesKey("water_threshold")
+        val assistantBaseUrl = stringPreferencesKey("assistant_base_url")
+        val assistantModel = stringPreferencesKey("assistant_model")
+        val assistantSendCourses = booleanPreferencesKey("assistant_send_courses")
+        val assistantSendTodos = booleanPreferencesKey("assistant_send_todos")
+        val assistantSendBalance = booleanPreferencesKey("assistant_send_balance")
+        val assistantSendWeather = booleanPreferencesKey("assistant_send_weather")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -74,6 +80,18 @@ class SettingsRepository(private val context: Context) {
                 ?: defaults.electricityThreshold,
             waterThreshold = preferences[Keys.waterThreshold]
                 ?: defaults.waterThreshold,
+            assistantBaseUrl = preferences[Keys.assistantBaseUrl]
+                ?: defaults.assistantBaseUrl,
+            assistantModel = preferences[Keys.assistantModel]
+                ?: defaults.assistantModel,
+            assistantSendCourses = preferences[Keys.assistantSendCourses]
+                ?: defaults.assistantSendCourses,
+            assistantSendTodos = preferences[Keys.assistantSendTodos]
+                ?: defaults.assistantSendTodos,
+            assistantSendBalance = preferences[Keys.assistantSendBalance]
+                ?: defaults.assistantSendBalance,
+            assistantSendWeather = preferences[Keys.assistantSendWeather]
+                ?: defaults.assistantSendWeather,
         )
     }
 
@@ -137,6 +155,27 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.waterThreshold] = value }
     }
 
+    suspend fun setAssistantConfig(baseUrl: String, model: String) {
+        context.settingsDataStore.edit {
+            it[Keys.assistantBaseUrl] = baseUrl.trim().ifBlank { "https://api.deepseek.com" }
+            it[Keys.assistantModel] = model.trim().ifBlank { "deepseek-chat" }
+        }
+    }
+
+    suspend fun setAssistantPrivacy(
+        courses: Boolean,
+        todos: Boolean,
+        balance: Boolean,
+        weather: Boolean,
+    ) {
+        context.settingsDataStore.edit {
+            it[Keys.assistantSendCourses] = courses
+            it[Keys.assistantSendTodos] = todos
+            it[Keys.assistantSendBalance] = balance
+            it[Keys.assistantSendWeather] = weather
+        }
+    }
+
     companion object {
         fun defaultSettings(): AppSettings = AppSettings(
             semesterName = "2026-2027 学年第一学期",
@@ -155,6 +194,12 @@ class SettingsRepository(private val context: Context) {
             lastRainNotifiedEpochDay = null,
             electricityThreshold = 10.0,
             waterThreshold = 5.0,
+            assistantBaseUrl = "https://api.deepseek.com",
+            assistantModel = "deepseek-chat",
+            assistantSendCourses = true,
+            assistantSendTodos = true,
+            assistantSendBalance = true,
+            assistantSendWeather = true,
         )
     }
 }

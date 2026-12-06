@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -108,6 +110,7 @@ fun SettingsScreen(
             container.todoRepository,
             container.campusCardRepository,
             container.weatherRepository,
+            container.assistantKeyStore,
         ),
     )
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -121,6 +124,7 @@ fun SettingsScreen(
     var showCampusLoginDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showAlipayGuide by remember { mutableStateOf(false) }
+    var showAssistantDialog by remember { mutableStateOf(false) }
     var editingUtility by remember { mutableStateOf<UtilityKind?>(null) }
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(Unit) {
@@ -265,18 +269,27 @@ fun SettingsScreen(
             )
         }
         item {
+            val keyReady = container.assistantKeyStore.hasKey()
             SettingsCard(
                 title = "AI 管家",
                 icon = Icons.Rounded.AutoAwesome,
                 action = {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (keyReady && settings.assistantEnabled) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
                         shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
-                            text = "预留",
+                            text = if (keyReady && settings.assistantEnabled) "已连接" else "本地/未配置",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (keyReady && settings.assistantEnabled) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
@@ -286,16 +299,19 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("把课表、待办和余额交给私人管家", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "接口已按 AssistantGateway 预留；接入模型后再开启，避免半成品功能误导。",
+                            "模型：${settings.assistantModel} · " +
+                                if (keyReady) "Key 已保存在本机 Keystore" else "还没有配置 Key",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Switch(
                         checked = settings.assistantEnabled,
-                        onCheckedChange = null,
-                        enabled = false,
+                        onCheckedChange = viewModel::setAssistantEnabled,
                     )
+                }
+                TextButton(onClick = { showAssistantDialog = true }) {
+                    Text("配置模型与发送范围")
                 }
             }
         }
@@ -418,6 +434,22 @@ fun SettingsScreen(
         )
     }
 
+    if (showAssistantDialog) {
+        AssistantConfigDialog(
+            settings = settings,
+            keyConfigured = container.assistantKeyStore.hasKey(),
+            onDismiss = { showAssistantDialog = false },
+            onSave = { base, model, key, courses, todos, balance, weather ->
+                viewModel.saveAssistantConfig(base, model, key, courses, todos, balance, weather)
+                showAssistantDialog = false
+            },
+            onClearKey = {
+                viewModel.clearAssistantKey()
+                showAssistantDialog = false
+            },
+        )
+    }
+
     editingUtility?.let { kind ->
         val current = when (kind) {
             UtilityKind.ELECTRICITY -> utilityState.electricity?.threshold
@@ -434,6 +466,90 @@ fun SettingsScreen(
                 editingUtility = null
             },
         )
+    }
+}
+
+@Composable
+private fun AssistantConfigDialog(
+    settings: AppSettings,
+    keyConfigured: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, Boolean, Boolean, Boolean, Boolean) -> Unit,
+    onClearKey: () -> Unit,
+) {
+    var baseUrl by remember(settings.assistantBaseUrl) { mutableStateOf(settings.assistantBaseUrl) }
+    var model by remember(settings.assistantModel) { mutableStateOf(settings.assistantModel) }
+    var key by remember { mutableStateOf("") }
+    var courses by remember(settings.assistantSendCourses) { mutableStateOf(settings.assistantSendCourses) }
+    var todos by remember(settings.assistantSendTodos) { mutableStateOf(settings.assistantSendTodos) }
+    var balance by remember(settings.assistantSendBalance) { mutableStateOf(settings.assistantSendBalance) }
+    var weather by remember(settings.assistantSendWeather) { mutableStateOf(settings.assistantSendWeather) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("AI 管家配置") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = baseUrl,
+                    onValueChange = { baseUrl = it },
+                    label = { Text("Base URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = model,
+                    onValueChange = { model = it },
+                    label = { Text("模型名") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    label = { Text(if (keyConfigured) "API Key（已保存，留空不修改）" else "API Key") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Key 只保存在本机 Keystore；默认 DeepSeek，也可填任何 OpenAI 兼容端点。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text("发送给模型的内容", style = MaterialTheme.typography.labelMedium)
+                PrivacyRow("课表", courses) { courses = it }
+                PrivacyRow("待办", todos) { todos = it }
+                PrivacyRow("余额/水电", balance) { balance = it }
+                PrivacyRow("天气", weather) { weather = it }
+                if (keyConfigured) {
+                    TextButton(onClick = onClearKey) { Text("清除已保存的 Key") }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(baseUrl, model, key, courses, todos, balance, weather) }) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
+private fun PrivacyRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

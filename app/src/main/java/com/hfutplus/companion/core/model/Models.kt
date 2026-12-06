@@ -65,6 +65,12 @@ data class AppSettings(
     val lastRainNotifiedEpochDay: Long? = null,
     val electricityThreshold: Double = 10.0,
     val waterThreshold: Double = 5.0,
+    val assistantBaseUrl: String = "https://api.deepseek.com",
+    val assistantModel: String = "deepseek-chat",
+    val assistantSendCourses: Boolean = true,
+    val assistantSendTodos: Boolean = true,
+    val assistantSendBalance: Boolean = true,
+    val assistantSendWeather: Boolean = true,
 )
 
 data class PeriodTime(

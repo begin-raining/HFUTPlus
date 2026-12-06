@@ -2,6 +2,7 @@ package com.hfutplus.companion
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Person
@@ -25,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hfutplus.companion.feature.agenda.AgendaScreen
+import com.hfutplus.companion.feature.assistant.AssistantScreen
 import com.hfutplus.companion.feature.bills.BillsScreen
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
@@ -39,6 +41,7 @@ private enum class Dest(
     TIMETABLE("timetable", "课表", Icons.Rounded.CalendarMonth),
     AGENDA("agenda", "日程", Icons.Rounded.ViewAgenda),
     TODO("todo", "待做", Icons.Rounded.Checklist),
+    ASSISTANT("assistant", "管家", Icons.Rounded.AutoAwesome),
     SETTINGS("settings", "我的", Icons.Rounded.Person),
 }
 
@@ -108,6 +111,12 @@ fun HFUTPlusApp() {
             }
             composable(Dest.TODO.route) {
                 TodoScreen(container = container)
+            }
+            composable(Dest.ASSISTANT.route) {
+                AssistantScreen(
+                    container = container,
+                    onOpenAssistantSettings = { navController.navigate(Dest.SETTINGS.route) },
+                )
             }
             composable(Dest.SETTINGS.route) {
                 SettingsScreen(

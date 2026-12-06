@@ -39,6 +39,12 @@ interface LedgerGateway {
 data class AssistantContext(
     val courses: List<CourseSession>,
     val todos: List<TodoItem>,
+    val campusCardBalance: Double?,
+    val electricity: UtilityReading?,
+    val water: UtilityReading?,
+    val weather: WeatherSnapshot?,
+    val semesterName: String,
+    val week: Int,
     val now: Instant,
 )
 
