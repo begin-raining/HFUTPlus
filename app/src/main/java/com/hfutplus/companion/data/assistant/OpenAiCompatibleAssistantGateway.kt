@@ -20,6 +20,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class AssistantApiException(message: String) : Exception(message)
@@ -92,7 +95,14 @@ class OpenAiCompatibleAssistantGateway(
         appendLine("用户问题：$message")
         appendLine()
         appendLine("【当前上下文】")
-        appendLine("现在：${context.now}，${context.semesterName} 第 ${context.week} 周")
+        val localNow = context.now.atZone(ZoneId.systemDefault())
+        val weekday = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[
+            localNow.dayOfWeek.value - 1
+        ]
+        appendLine(
+            "现在：${localNow.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.CHINA))} " +
+                "$weekday（Asia/Shanghai），${context.semesterName} 第 ${context.week} 周",
+        )
         if (context.courses.isNotEmpty()) {
             appendLine("本周课程：")
             context.courses.take(40).forEach { session ->

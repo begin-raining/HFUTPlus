@@ -14,6 +14,7 @@ import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.settings.SettingsRepository
 import com.hfutplus.companion.data.weather.WeatherRepository
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -28,6 +29,8 @@ class SettingsViewModel(
 ) : ViewModel() {
     val campusCardState = campusCardRepository.state
     val utilityState = campusCardRepository.utilityState
+    private val _assistantKeyReady = kotlinx.coroutines.flow.MutableStateFlow(assistantKeyStore.hasKey())
+    val assistantKeyReady = _assistantKeyReady.asStateFlow()
 
     val settings = settingsRepository.settings.stateIn(
         scope = viewModelScope,
@@ -67,12 +70,16 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsRepository.setAssistantConfig(baseUrl, model)
             settingsRepository.setAssistantPrivacy(sendCourses, sendTodos, sendBalance, sendWeather)
-            if (key.isNotBlank()) assistantKeyStore.saveKey(key)
+            if (key.isNotBlank()) {
+                assistantKeyStore.saveKey(key)
+                _assistantKeyReady.value = true
+            }
         }
     }
 
     fun clearAssistantKey() {
         assistantKeyStore.clear()
+        _assistantKeyReady.value = false
         viewModelScope.launch { settingsRepository.setAssistantEnabled(false) }
     }
 

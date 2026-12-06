@@ -80,6 +80,9 @@ fun AssistantScreen(
         "今天要带伞吗？",
     )
 
+    LaunchedEffect(Unit) {
+        viewModel.refreshModelStatus()
+    }
     LaunchedEffect(state.messages.size) {
         if (state.messages.isNotEmpty()) {
             listState.animateScrollToItem(state.messages.size - 1)
@@ -173,7 +176,11 @@ fun AssistantScreen(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "将发送：${state.contextSummary}",
+                    text = if (state.isModelReady) {
+                        "将发送：${state.contextSummary}"
+                    } else {
+                        "本地上下文：${state.contextSummary}"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -254,7 +261,7 @@ fun AssistantScreen(
     if (showPreview) {
         AlertDialog(
             onDismissRequest = { showPreview = false },
-            title = { Text("将发送给模型的内容") },
+            title = { Text(if (state.isModelReady) "将发送给模型的内容" else "本地读取的上下文") },
             text = {
                 Text(
                     state.contextPreview.ifBlank { "暂无上下文" },

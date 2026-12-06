@@ -54,6 +54,15 @@ Base URL: https://api.deepseek.com
 
 也支持任何 OpenAI 兼容的 `/chat/completions` 端点。
 
+已验证的小米 MiMo 配置：
+
+```text
+Base URL: https://api.xiaomimimo.com/v1
+模型: mimo-v2.6-pro
+```
+
+当前版本只保存一个 Key，DeepSeek 与 MiMo 需要二选一；切换时在设置页替换 Base URL/模型/Key。
+
 API Key：
 
 - 只保存在 `assistant_secure.xml`，AES-GCM + Android Keystore；
@@ -95,3 +104,4 @@ v0.6.0 才加入结构化动作提案：
 - 上下文没有做 token 精确计数，只做了条数/课程数截断。
 - 离线规则是关键词匹配，不是自然语言理解。
 - 不内置共享 Key；如果以后多人使用，应走自己的后端代理，而不是把 Key 打进 APK。
+- 模型上下文里的“今天”使用 Asia/Shanghai；v0.5.0 曾用 UTC，v0.5.1 已修复。

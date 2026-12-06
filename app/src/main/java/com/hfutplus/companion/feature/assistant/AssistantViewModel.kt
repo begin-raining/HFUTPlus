@@ -63,6 +63,10 @@ class AssistantViewModel(
         refreshContext()
     }
 
+    fun refreshModelStatus() {
+        _state.update { it.copy(modelConfigured = keyStore.hasKey()) }
+    }
+
     fun refreshContext() {
         viewModelScope.launch {
             val context = contextBuilder.build()

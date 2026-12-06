@@ -116,6 +116,7 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val campusCardState by viewModel.campusCardState.collectAsStateWithLifecycle()
     val utilityState by viewModel.utilityState.collectAsStateWithLifecycle()
+    val assistantKeyReady by viewModel.assistantKeyReady.collectAsStateWithLifecycle()
     val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
     val bills by container.campusCardRepository.bills.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
@@ -269,7 +270,7 @@ fun SettingsScreen(
             )
         }
         item {
-            val keyReady = container.assistantKeyStore.hasKey()
+            val keyReady = assistantKeyReady
             SettingsCard(
                 title = "AI 管家",
                 icon = Icons.Rounded.AutoAwesome,
@@ -283,7 +284,11 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
-                            text = if (keyReady && settings.assistantEnabled) "已连接" else "本地/未配置",
+                            text = when {
+                                keyReady && settings.assistantEnabled -> "已连接"
+                                keyReady -> "已配置/未启用"
+                                else -> "本地/未配置"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (keyReady && settings.assistantEnabled) {
                                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -437,7 +442,7 @@ fun SettingsScreen(
     if (showAssistantDialog) {
         AssistantConfigDialog(
             settings = settings,
-            keyConfigured = container.assistantKeyStore.hasKey(),
+            keyConfigured = assistantKeyReady,
             onDismiss = { showAssistantDialog = false },
             onSave = { base, model, key, courses, todos, balance, weather ->
                 viewModel.saveAssistantConfig(base, model, key, courses, todos, balance, weather)
