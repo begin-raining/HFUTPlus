@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -35,8 +36,12 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Umbrella
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -51,6 +56,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,32 +82,49 @@ import com.hfutplus.companion.core.design.Cream
 import com.hfutplus.companion.core.design.Orange
 import com.hfutplus.companion.core.design.OrangeSoft
 import com.hfutplus.companion.core.model.AppSettings
+import com.hfutplus.companion.core.model.CampusUtilityState
 import com.hfutplus.companion.core.model.ThemeMode
+import com.hfutplus.companion.core.model.UtilityKind
+import com.hfutplus.companion.core.model.UtilityReading
+import com.hfutplus.companion.core.model.WeatherSnapshot
 import com.hfutplus.companion.core.util.TimeUtils
 import java.time.LocalDate
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(container: AppContainer) {
+fun SettingsScreen(
+    container: AppContainer,
+    onOpenBills: () -> Unit,
+    onOpenRecharge: (Int) -> Unit,
+) {
     val viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
             container.settingsRepository,
             container.courseRepository,
             container.todoRepository,
             container.campusCardRepository,
+            container.weatherRepository,
         ),
     )
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val campusCardState by viewModel.campusCardState.collectAsStateWithLifecycle()
+    val utilityState by viewModel.utilityState.collectAsStateWithLifecycle()
+    val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
+    val bills by container.campusCardRepository.bills.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
     var showSemesterDialog by remember { mutableStateOf(false) }
     var showBalanceDialog by remember { mutableStateOf(false) }
     var showCampusLoginDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    LaunchedEffect(Unit) {
+        container.weatherRepository.refresh()
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) viewModel.setCampusNotifyEnabled(true)
+        if (granted) pendingNotificationAction?.invoke()
+        pendingNotificationAction = null
     }
 
     LazyColumn(
@@ -192,6 +215,7 @@ fun SettingsScreen(container: AppContainer) {
                             Manifest.permission.POST_NOTIFICATIONS,
                         ) != PackageManager.PERMISSION_GRANTED
                     if (needsPermission) {
+                        pendingNotificationAction = { viewModel.setCampusNotifyEnabled(true) }
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         viewModel.setCampusNotifyEnabled(enabled)
@@ -203,6 +227,39 @@ fun SettingsScreen(container: AppContainer) {
                         "充值深链待接入；目前请打开慧新易校完成充值。",
                         Toast.LENGTH_LONG,
                     ).show()
+                },
+            )
+        }
+        item {
+            UtilitySection(
+                state = utilityState,
+                onRefresh = viewModel::refreshUtilities,
+                onRecharge = onOpenRecharge,
+            )
+        }
+        item {
+            BillsSection(
+                count = bills.size,
+                onOpen = onOpenBills,
+            )
+        }
+        item {
+            WeatherSection(
+                weather = weather,
+                enabled = settings.weatherNotifyEnabled,
+                onToggle = { enabled ->
+                    val needsPermission = enabled &&
+                        Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    if (needsPermission) {
+                        pendingNotificationAction = { viewModel.setWeatherNotifyEnabled(true) }
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        viewModel.setWeatherNotifyEnabled(enabled)
+                    }
                 },
             )
         }
@@ -501,7 +558,7 @@ private fun CampusCardSection(
             Column(modifier = Modifier.weight(1f)) {
                 Text("低余额提醒", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "低于阈值时每天最多通知一次；需要系统通知权限。",
+                    "校园卡/电费/水控低于阈值时每天最多通知一次；需要系统通知权限。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -516,6 +573,134 @@ private fun CampusCardSection(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun UtilitySection(
+    state: CampusUtilityState,
+    onRefresh: () -> Unit,
+    onRecharge: (Int) -> Unit,
+) {
+    SettingsCard(title = "生活缴费", icon = Icons.Rounded.Bolt) {
+        UtilityRow(
+            title = "电费",
+            reading = state.electricity,
+            emptyText = "暂未读取",
+            onRecharge = { onRecharge(1) },
+        )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+        UtilityRow(
+            title = "水控",
+            reading = state.water,
+            emptyText = "暂未读取",
+            onRecharge = { onRecharge(222) },
+        )
+        state.error?.let { error ->
+            Text(
+                text = error,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onRefresh, enabled = !state.isSyncing) {
+                Text(if (state.isSyncing) "同步中..." else "刷新电费/水控")
+            }
+            Text(
+                text = "电费阈值来自学校配置；水控默认 5 元。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun UtilityRow(
+    title: String,
+    reading: UtilityReading?,
+    emptyText: String,
+    onRecharge: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            if (reading == null) {
+                Text(
+                    emptyText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = if (reading.kind == UtilityKind.ELECTRICITY) {
+                        String.format(Locale.CHINA, "%.2f %s", reading.balance, reading.unit)
+                    } else {
+                        String.format(Locale.CHINA, "¥%.2f", reading.balance)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (reading.isLow) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "低于 ${String.format(Locale.CHINA, "%.2f", reading.threshold)} ${reading.unit} 提醒",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        TextButton(onClick = onRecharge) { Text("去充值") }
+    }
+}
+
+@Composable
+private fun BillsSection(count: Int, onOpen: () -> Unit) {
+    SettingsCard(title = "账单缓存", icon = Icons.Rounded.ReceiptLong) {
+        Text(
+            text = if (count == 0) "还没有缓存账单，刷新校园卡后会自动拉取。"
+            else "已缓存最近 $count 笔消费记录，离线也能查看。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onOpen) { Text("查看账单明细") }
+    }
+}
+
+@Composable
+private fun WeatherSection(
+    weather: WeatherSnapshot?,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    SettingsCard(
+        title = "天气与降雨提醒",
+        icon = if (weather?.willRain == true) Icons.Rounded.Umbrella else Icons.Rounded.WbSunny,
+    ) {
+        Text(
+            text = when {
+                weather == null -> "正在获取合肥天气..."
+                weather.willRain -> "${weather.description} ${String.format(Locale.CHINA, "%.0f", weather.temperatureC)}° · 降雨概率 ${weather.rainProbability}% · 记得带伞"
+                else -> "${weather.description} ${String.format(Locale.CHINA, "%.0f", weather.temperatureC)}° · 降雨概率 ${weather.rainProbability}%"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("降雨提醒", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "今天可能下雨时通知一次。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = onToggle)
+        }
     }
 }
 

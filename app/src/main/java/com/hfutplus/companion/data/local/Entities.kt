@@ -35,6 +35,18 @@ data class SessionEntity(
     val weeks: String = "1-20",
 )
 
+@Entity(tableName = "bills")
+data class BillEntity(
+    @PrimaryKey val orderId: String,
+    val amountCents: Long,
+    val isIncome: Boolean,
+    val type: String,
+    val merchant: String,
+    val occurredAt: String,
+    val icon: String,
+    val cachedAtEpochMillis: Long,
+)
+
 @Entity(tableName = "todos")
 data class TodoEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

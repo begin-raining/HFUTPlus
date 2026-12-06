@@ -15,6 +15,7 @@ import com.hfutplus.companion.data.repository.UnconfiguredAssistantGateway
 import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
 import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
 import com.hfutplus.companion.data.settings.SettingsRepository
+import com.hfutplus.companion.data.weather.WeatherRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,8 +32,13 @@ class AppContainer(context: Context) {
     val courseRepository = CourseRepository(database.courseDao())
     val todoRepository = TodoRepository(database.todoDao())
 
-    val campusCardRepository = CampusCardRepository(context.applicationContext, settingsRepository)
+    val campusCardRepository = CampusCardRepository(
+        context.applicationContext,
+        settingsRepository,
+        database.billDao(),
+    )
     val campusCardGateway: CampusCardGateway = campusCardRepository
+    val weatherRepository = WeatherRepository(context.applicationContext, settingsRepository)
     val ledgerGateway: LedgerGateway = UnconfiguredLedgerGateway()
     val assistantGateway: AssistantGateway = UnconfiguredAssistantGateway()
     val dshBridgeGateway: DshBridgeGateway = UnconfiguredDshBridgeGateway()

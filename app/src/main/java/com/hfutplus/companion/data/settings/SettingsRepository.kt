@@ -32,6 +32,10 @@ class SettingsRepository(private val context: Context) {
         val themeMode = stringPreferencesKey("theme_mode")
         val campusNotifyEnabled = booleanPreferencesKey("campus_notify_enabled")
         val lastLowBalanceNotified = longPreferencesKey("last_low_balance_notified")
+        val lastElectricityNotified = longPreferencesKey("last_electricity_notified")
+        val lastWaterNotified = longPreferencesKey("last_water_notified")
+        val weatherNotifyEnabled = booleanPreferencesKey("weather_notify_enabled")
+        val lastRainNotified = longPreferencesKey("last_rain_notified")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -59,6 +63,11 @@ class SettingsRepository(private val context: Context) {
             campusNotifyEnabled = preferences[Keys.campusNotifyEnabled]
                 ?: defaults.campusNotifyEnabled,
             lastLowBalanceNotifiedEpochDay = preferences[Keys.lastLowBalanceNotified],
+            lastElectricityNotifiedEpochDay = preferences[Keys.lastElectricityNotified],
+            lastWaterNotifiedEpochDay = preferences[Keys.lastWaterNotified],
+            weatherNotifyEnabled = preferences[Keys.weatherNotifyEnabled]
+                ?: defaults.weatherNotifyEnabled,
+            lastRainNotifiedEpochDay = preferences[Keys.lastRainNotified],
         )
     }
 
@@ -98,6 +107,22 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.lastLowBalanceNotified] = epochDay }
     }
 
+    suspend fun markElectricityNotified(epochDay: Long) {
+        context.settingsDataStore.edit { it[Keys.lastElectricityNotified] = epochDay }
+    }
+
+    suspend fun markWaterNotified(epochDay: Long) {
+        context.settingsDataStore.edit { it[Keys.lastWaterNotified] = epochDay }
+    }
+
+    suspend fun setWeatherNotifyEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.weatherNotifyEnabled] = enabled }
+    }
+
+    suspend fun markRainNotified(epochDay: Long) {
+        context.settingsDataStore.edit { it[Keys.lastRainNotified] = epochDay }
+    }
+
     companion object {
         fun defaultSettings(): AppSettings = AppSettings(
             semesterName = "2026-2027 学年第一学期",
@@ -110,6 +135,10 @@ class SettingsRepository(private val context: Context) {
             themeMode = ThemeMode.LIGHT,
             campusNotifyEnabled = false,
             lastLowBalanceNotifiedEpochDay = null,
+            lastElectricityNotifiedEpochDay = null,
+            lastWaterNotifiedEpochDay = null,
+            weatherNotifyEnabled = true,
+            lastRainNotifiedEpochDay = null,
         )
     }
 }

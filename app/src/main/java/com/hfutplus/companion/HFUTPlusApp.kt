@@ -25,6 +25,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hfutplus.companion.feature.agenda.AgendaScreen
+import com.hfutplus.companion.feature.bills.BillsScreen
+import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
 import com.hfutplus.companion.feature.timetable.TimetableScreen
 import com.hfutplus.companion.feature.todo.TodoScreen
@@ -47,11 +49,12 @@ fun HFUTPlusApp() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val fullScreen = currentRoute == "bills" || currentRoute?.startsWith("recharge") == true
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
+            if (!fullScreen) NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
             ) {
@@ -87,7 +90,9 @@ fun HFUTPlusApp() {
         NavHost(
             navController = navController,
             startDestination = Dest.TIMETABLE.route,
-            modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+            modifier = Modifier.padding(
+                bottom = if (fullScreen) 0.dp else innerPadding.calculateBottomPadding(),
+            ),
         ) {
             composable(Dest.TIMETABLE.route) {
                 TimetableScreen(
@@ -105,7 +110,25 @@ fun HFUTPlusApp() {
                 TodoScreen(container = container)
             }
             composable(Dest.SETTINGS.route) {
-                SettingsScreen(container = container)
+                SettingsScreen(
+                    container = container,
+                    onOpenBills = { navController.navigate("bills") },
+                    onOpenRecharge = { id -> navController.navigate("recharge/$id") },
+                )
+            }
+            composable("bills") {
+                BillsScreen(
+                    container = container,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("recharge/{feeitemId}") { entry ->
+                val feeitemId = entry.arguments?.getString("feeitemId")?.toIntOrNull() ?: 1
+                RechargeScreen(
+                    container = container,
+                    feeitemId = feeitemId,
+                    onBack = { navController.popBackStack() },
+                )
             }
         }
     }

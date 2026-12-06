@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Umbrella
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +62,7 @@ import com.hfutplus.companion.core.design.CourseColors
 import com.hfutplus.companion.core.design.courseColors
 import com.hfutplus.companion.core.design.headerBrush
 import com.hfutplus.companion.core.model.CourseSession
+import com.hfutplus.companion.core.model.WeatherSnapshot
 import com.hfutplus.companion.core.util.TimeUtils
 import java.time.LocalDate
 
@@ -74,7 +78,11 @@ fun TimetableScreen(
         ),
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
     var selectedSession by remember { mutableStateOf<CourseSession?>(null) }
+    LaunchedEffect(Unit) {
+        container.weatherRepository.refresh()
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TimetableHeader(
@@ -84,6 +92,7 @@ fun TimetableScreen(
             onThisWeek = viewModel::goToCurrentWeek,
             onOpenSettings = onOpenSettings,
         )
+        weather?.let { WeatherStrip(it) }
         WeekdayHeader(state)
         TimetableGrid(
             state = state,
@@ -194,6 +203,49 @@ private fun TimetableHeader(
                         Text("回到本周")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherStrip(weather: WeatherSnapshot) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 4.dp),
+        color = if (weather.willRain) {
+            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+        },
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (weather.willRain) Icons.Rounded.Umbrella else Icons.Rounded.WbSunny,
+                contentDescription = null,
+                tint = if (weather.willRain) MaterialTheme.colorScheme.tertiary
+                else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${String.format(java.util.Locale.CHINA, "%.0f", weather.temperatureC)}° " +
+                        "${weather.description} · 降雨概率 ${weather.rainProbability}%",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    text = "最高 ${String.format(java.util.Locale.CHINA, "%.0f", weather.highC)}° · " +
+                        "最低 ${String.format(java.util.Locale.CHINA, "%.0f", weather.lowC)}°" +
+                        if (weather.willRain) " · 记得带伞" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

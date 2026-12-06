@@ -23,7 +23,10 @@
 - 待办：增删改查、优先级、截止日期、完成状态、筛选。
 - 设置：学期名称/第 1 周日期/总周数、外观（浅色/深色/跟随系统）、校园卡余额自动读取与阈值、清空本地数据。
 - 慧新易校：学号/密码登录后自动读取余额；6 小时后台刷新 + 打开应用刷新；账号密码用 Android Keystore 加密。
-- 低余额通知：低于阈值时发系统通知，每天最多一次，可在设置页开关并引导通知权限。
+- 低余额通知：校园卡/电费/水控低于阈值时发系统通知，每天最多一次，可在设置页开关并引导通知权限。
+- 账单：分页拉取最近 200 笔消费，缓存到 Room，离线可查。
+- 生活缴费：翡翠湖 8 号楼北楼照明电费、水控余额；电费/水控充值页内 WebView。
+- 天气：课表页天气条，降雨概率高时通知带伞。
 - 桌面小组件：今日课程、待办数量、逾期/余额提醒。
 - 预留接口：`CampusCardGateway`、`LedgerGateway`、`AssistantGateway`、`DshBridgeGateway`。
 - 内置 **2026-2027 学年第一学期真实课表**：16 门课、30 个时间段，来自本人教务系统；首启由 `assets/timetable_2026_1.json` 解析导入。
@@ -31,8 +34,8 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.2.0`
-- 历史可安装 APK：`releases/v0.1.0/`、`releases/v0.2.0/`（APK 不进 Git，本机留存）
+- 当前源码版本：`v0.3.0`
+- 历史可安装 APK：`releases/v0.1.0/`、`releases/v0.2.0/`、`releases/v0.3.0/`（APK 不进 Git，本机留存）
 - 回退源码：`git checkout v0.1.0`
 - 回退 App：`adb install -r releases\v0.1.0\app-debug.apk`
 - 详细规范：[docs/09-versioning.md](docs/09-versioning.md)
@@ -105,6 +108,7 @@ tools/                 构建、安装、ADB 采集脚本
 - [API 调研记录](docs/06-api-notes.md)
 - [慧新易校自动读取](docs/08-campus-card.md)
 - [版本与回退规范](docs/09-versioning.md)
+- [账单、生活缴费、充值与天气](docs/10-life-weather.md)
 
 ## 重要假设（需要你确认）
 

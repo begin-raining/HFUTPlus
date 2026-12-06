@@ -10,6 +10,7 @@ import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.settings.SettingsRepository
+import com.hfutplus.companion.data.weather.WeatherRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -20,8 +21,10 @@ class SettingsViewModel(
     private val courseRepository: CourseRepository,
     private val todoRepository: TodoRepository,
     private val campusCardRepository: CampusCardRepository,
+    private val weatherRepository: WeatherRepository,
 ) : ViewModel() {
     val campusCardState = campusCardRepository.state
+    val utilityState = campusCardRepository.utilityState
 
     val settings = settingsRepository.settings.stateIn(
         scope = viewModelScope,
@@ -43,6 +46,17 @@ class SettingsViewModel(
 
     fun refreshCampusCard() {
         viewModelScope.launch { campusCardRepository.refresh() }
+    }
+
+    fun refreshUtilities() {
+        viewModelScope.launch { campusCardRepository.refreshUtilities() }
+    }
+
+    fun setWeatherNotifyEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setWeatherNotifyEnabled(enabled)
+            if (enabled) weatherRepository.refresh()
+        }
     }
 
     fun setCampusNotifyEnabled(enabled: Boolean) {
@@ -82,6 +96,7 @@ class SettingsViewModel(
             courseRepository: CourseRepository,
             todoRepository: TodoRepository,
             campusCardRepository: CampusCardRepository,
+            weatherRepository: WeatherRepository,
         ) = viewModelFactory {
             initializer {
                 SettingsViewModel(
@@ -89,6 +104,7 @@ class SettingsViewModel(
                     courseRepository,
                     todoRepository,
                     campusCardRepository,
+                    weatherRepository,
                 )
             }
         }

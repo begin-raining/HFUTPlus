@@ -1,5 +1,6 @@
 package com.hfutplus.companion.data.local
 
+import com.hfutplus.companion.core.model.CampusBill
 import com.hfutplus.companion.core.model.CourseSession
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.model.TodoPriority
@@ -29,6 +30,16 @@ fun TodoEntity.toDomain(): TodoItem = TodoItem(
     priority = TodoPriority.entries.firstOrNull { it.weight == priority } ?: TodoPriority.MEDIUM,
     isDone = isDone,
     createdAtEpochDay = createdAtEpochDay,
+)
+
+fun BillEntity.toDomain(): CampusBill = CampusBill(
+    orderId = orderId,
+    amountCents = amountCents,
+    isIncome = isIncome,
+    type = type,
+    merchant = merchant,
+    occurredAt = occurredAt,
+    icon = icon,
 )
 
 fun TodoItem.toEntity(): TodoEntity = TodoEntity(

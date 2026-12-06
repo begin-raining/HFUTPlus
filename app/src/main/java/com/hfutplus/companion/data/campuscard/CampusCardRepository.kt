@@ -1,16 +1,25 @@
 package com.hfutplus.companion.data.campuscard
 
 import android.content.Context
+import com.hfutplus.companion.core.model.CampusBill
 import com.hfutplus.companion.core.model.CampusCardGateway
 import com.hfutplus.companion.core.model.CampusCardSnapshot
+import com.hfutplus.companion.core.model.CampusUtilityState
+import com.hfutplus.companion.core.model.UtilityKind
+import com.hfutplus.companion.core.model.UtilityReading
+import com.hfutplus.companion.data.local.BillDao
+import com.hfutplus.companion.data.local.BillEntity
+import com.hfutplus.companion.data.local.toDomain
 import com.hfutplus.companion.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +42,7 @@ data class CampusCardSyncState(
 class CampusCardRepository(
     context: Context,
     private val settingsRepository: SettingsRepository,
+    private val billDao: BillDao,
     private val api: CampusCardApi = CampusCardApi(),
     private val notifier: CampusCardNotifier = CampusCardNotifier(context),
 ) : CampusCardGateway {
@@ -42,8 +52,13 @@ class CampusCardRepository(
     private val _state = MutableStateFlow(
         CampusCardSyncState(isConfigured = store.hasCredentials()),
     )
+    private val _utilityState = MutableStateFlow(CampusUtilityState())
 
     val state: StateFlow<CampusCardSyncState> = _state.asStateFlow()
+    val utilityState: StateFlow<CampusUtilityState> = _utilityState.asStateFlow()
+    val bills: Flow<List<CampusBill>> = billDao.observeAll().map { rows ->
+        rows.map { it.toDomain() }
+    }
 
     override val isConfigured: Boolean
         get() = store.hasCredentials()
@@ -67,6 +82,8 @@ class CampusCardRepository(
                 store.saveCredentials(CampusCredentials(cleanUsername, password))
                 store.saveSession(session)
                 persist(snapshot)
+                runCatching { syncBillsInternal(session) }
+                runCatching { syncUtilitiesInternal(session) }
                 _state.value = CampusCardSyncState(
                     isConfigured = true,
                     isSyncing = false,
@@ -101,6 +118,8 @@ class CampusCardRepository(
                 api.queryCard(fresh)
             }
             persist(snapshot)
+            runCatching { syncBillsInternal(session) }
+            runCatching { syncUtilitiesInternal(session) }
             _state.value = CampusCardSyncState(
                 isConfigured = true,
                 isSyncing = false,
@@ -116,14 +135,107 @@ class CampusCardRepository(
         }
     }
 
+    suspend fun rechargeRequest(feeitemId: Int): Result<RechargeRequest> = mutex.withLock {
+        val credentials = store.loadCredentials()
+            ?: return@withLock Result.failure(CampusCardApiException("还没有连接慧新易校"))
+        runCatching {
+            api.rechargeRequest(currentSession(credentials), feeitemId)
+        }
+    }
+
+    suspend fun refreshBills(): Result<Unit> = mutex.withLock {
+        val credentials = store.loadCredentials()
+            ?: return@withLock Result.failure(CampusCardApiException("还没有连接慧新易校"))
+        runCatching {
+            val session = currentSession(credentials)
+            syncBillsInternal(session)
+        }
+    }
+
+    suspend fun refreshUtilities(): Result<Unit> = mutex.withLock {
+        val credentials = store.loadCredentials()
+            ?: return@withLock Result.failure(CampusCardApiException("还没有连接慧新易校"))
+        _utilityState.value = _utilityState.value.copy(isSyncing = true, error = null)
+        runCatching {
+            val session = currentSession(credentials)
+            syncUtilitiesInternal(session)
+        }.onFailure { error ->
+            _utilityState.value = _utilityState.value.copy(
+                isSyncing = false,
+                error = error.userMessage(),
+            )
+        }
+    }
+
     fun disconnect() {
         scope.launch {
             mutex.withLock {
                 store.clear()
+                billDao.clear()
+                _utilityState.value = CampusUtilityState()
                 val threshold = settingsRepository.settings.first().campusCardThreshold
                 settingsRepository.setCampusCard(null, threshold)
                 _state.value = CampusCardSyncState(isConfigured = false)
             }
+        }
+    }
+
+    private suspend fun currentSession(credentials: CampusCredentials): CampusCardSession {
+        var session = store.loadSession()
+        if (session == null || session.expiresAtEpochMillis <= System.currentTimeMillis() + 60_000) {
+            session = api.login(credentials.username, credentials.password)
+            store.saveSession(session)
+        }
+        return session
+    }
+
+    private suspend fun syncBillsInternal(session: CampusCardSession) {
+        val now = System.currentTimeMillis()
+        val bills = api.fetchBills(session).map { bill ->
+            BillEntity(
+                orderId = bill.orderId,
+                amountCents = bill.amountCents,
+                isIncome = bill.isIncome,
+                type = bill.type,
+                merchant = bill.merchant,
+                occurredAt = bill.occurredAt,
+                icon = bill.icon,
+                cachedAtEpochMillis = now,
+            )
+        }
+        billDao.upsertAll(bills)
+    }
+
+    private suspend fun syncUtilitiesInternal(session: CampusCardSession) {
+        val electricity = runCatching { api.fetchElectricity(session) }
+        val water = runCatching { api.fetchWater(session) }
+        val errors = listOfNotNull(
+            electricity.exceptionOrNull()?.userMessage()?.let { "电费：$it" },
+            water.exceptionOrNull()?.userMessage()?.let { "水控：$it" },
+        )
+        _utilityState.value = CampusUtilityState(
+            electricity = electricity.getOrNull(),
+            water = water.getOrNull(),
+            isSyncing = false,
+            error = errors.takeIf { it.isNotEmpty() }?.joinToString("；"),
+        )
+        electricity.getOrNull()?.let { notifyUtilityIfLow(it) }
+        water.getOrNull()?.let { notifyUtilityIfLow(it) }
+    }
+
+    private suspend fun notifyUtilityIfLow(reading: UtilityReading) {
+        val settings = settingsRepository.settings.first()
+        if (!settings.campusNotifyEnabled || !reading.isLow) return
+        val today = LocalDate.now().toEpochDay()
+        val already = when (reading.kind) {
+            UtilityKind.ELECTRICITY -> settings.lastElectricityNotifiedEpochDay
+            UtilityKind.WATER -> settings.lastWaterNotifiedEpochDay
+        }
+        if (already == today) return
+        if (!notifier.notifyUtilityLow(reading.kind, reading.balance, reading.threshold)) return
+        when (reading.kind) {
+            UtilityKind.ELECTRICITY -> settingsRepository.markElectricityNotified(today)
+            UtilityKind.WATER -> settingsRepository.markWaterNotified(today)
         }
     }
 

@@ -59,6 +59,10 @@ data class AppSettings(
     val themeMode: ThemeMode,
     val campusNotifyEnabled: Boolean = false,
     val lastLowBalanceNotifiedEpochDay: Long? = null,
+    val lastElectricityNotifiedEpochDay: Long? = null,
+    val lastWaterNotifiedEpochDay: Long? = null,
+    val weatherNotifyEnabled: Boolean = true,
+    val lastRainNotifiedEpochDay: Long? = null,
 )
 
 data class PeriodTime(
@@ -77,4 +81,50 @@ data class ScheduleEntry(
     val session: CourseSession,
     val start: LocalTime,
     val end: LocalTime,
+)
+
+data class CampusBill(
+    val orderId: String,
+    val amountCents: Long,
+    val isIncome: Boolean,
+    val type: String,
+    val merchant: String,
+    val occurredAt: String,
+    val icon: String,
+) {
+    val amountYuan: Double get() = amountCents / 100.0
+}
+
+enum class UtilityKind(val label: String, val unit: String) {
+    ELECTRICITY("电费", "度"),
+    WATER("水控", "元"),
+}
+
+data class UtilityReading(
+    val kind: UtilityKind,
+    val label: String,
+    val balance: Double,
+    val threshold: Double,
+    val updatedAt: Long,
+) {
+    val unit: String get() = kind.unit
+    val isLow: Boolean get() = balance <= threshold
+}
+
+data class CampusUtilityState(
+    val electricity: UtilityReading? = null,
+    val water: UtilityReading? = null,
+    val isSyncing: Boolean = false,
+    val error: String? = null,
+)
+
+data class WeatherSnapshot(
+    val temperatureC: Double,
+    val weatherCode: Int,
+    val description: String,
+    val highC: Double,
+    val lowC: Double,
+    val rainProbability: Int,
+    val willRain: Boolean,
+    val updatedAtEpochMillis: Long,
 )

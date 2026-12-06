@@ -13,6 +13,7 @@ import com.hfutplus.companion.core.design.HFUTPlusTheme
 import com.hfutplus.companion.core.model.ThemeMode
 import com.hfutplus.companion.data.campuscard.CampusCardSyncScheduler
 import com.hfutplus.companion.data.settings.SettingsRepository
+import com.hfutplus.companion.data.weather.WeatherSyncScheduler
 import com.hfutplus.companion.widget.WidgetUpdateScheduler
 
 class MainActivity : ComponentActivity() {
@@ -44,5 +45,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         WidgetUpdateScheduler.updateNow(this)
         CampusCardSyncScheduler.syncNow(this)
+        WeatherSyncScheduler.syncNow(this)
     }
 }

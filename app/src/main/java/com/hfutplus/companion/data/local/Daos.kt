@@ -42,6 +42,21 @@ interface CourseDao {
 }
 
 @Dao
+interface BillDao {
+    @Query("SELECT * FROM bills ORDER BY occurredAt DESC")
+    fun observeAll(): Flow<List<BillEntity>>
+
+    @Query("SELECT COUNT(*) FROM bills")
+    suspend fun count(): Int
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(bills: List<BillEntity>)
+
+    @Query("DELETE FROM bills")
+    suspend fun clear()
+}
+
+@Dao
 interface TodoDao {
     @Query(
         """
