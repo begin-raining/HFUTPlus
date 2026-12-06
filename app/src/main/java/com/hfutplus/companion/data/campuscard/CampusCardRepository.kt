@@ -207,8 +207,13 @@ class CampusCardRepository(
     }
 
     private suspend fun syncUtilitiesInternal(session: CampusCardSession) {
-        val electricity = runCatching { api.fetchElectricity(session) }
-        val water = runCatching { api.fetchWater(session) }
+        val settings = settingsRepository.settings.first()
+        val electricity = runCatching {
+            api.fetchElectricity(session).copy(threshold = settings.electricityThreshold)
+        }
+        val water = runCatching {
+            api.fetchWater(session).copy(threshold = settings.waterThreshold)
+        }
         val errors = listOfNotNull(
             electricity.exceptionOrNull()?.userMessage()?.let { "电费：$it" },
             water.exceptionOrNull()?.userMessage()?.let { "水控：$it" },

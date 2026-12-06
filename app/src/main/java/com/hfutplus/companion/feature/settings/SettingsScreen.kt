@@ -48,6 +48,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -67,8 +68,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -77,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hfutplus.companion.AppContainer
 import com.hfutplus.companion.BuildConfig
+import com.hfutplus.companion.data.campuscard.AlipayCampusCard
 import com.hfutplus.companion.data.campuscard.CampusCardSyncState
 import com.hfutplus.companion.core.design.Cream
 import com.hfutplus.companion.core.design.Orange
@@ -116,6 +120,8 @@ fun SettingsScreen(
     var showBalanceDialog by remember { mutableStateOf(false) }
     var showCampusLoginDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showAlipayGuide by remember { mutableStateOf(false) }
+    var editingUtility by remember { mutableStateOf<UtilityKind?>(null) }
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(Unit) {
         container.weatherRepository.refresh()
@@ -221,13 +227,7 @@ fun SettingsScreen(
                         viewModel.setCampusNotifyEnabled(enabled)
                     }
                 },
-                onOpenRecharge = {
-                    Toast.makeText(
-                        context,
-                        "充值深链待接入；目前请打开慧新易校完成充值。",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                },
+                onOpenRecharge = { showAlipayGuide = true },
             )
         }
         item {
@@ -235,6 +235,7 @@ fun SettingsScreen(
                 state = utilityState,
                 onRefresh = viewModel::refreshUtilities,
                 onRecharge = onOpenRecharge,
+                onEditThreshold = { editingUtility = it },
             )
         }
         item {
@@ -403,6 +404,112 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (showAlipayGuide) {
+        AlipayRechargeDialog(
+            onDismiss = { showAlipayGuide = false },
+            onOpen = {
+                if (AlipayCampusCard.open(context)) {
+                    showAlipayGuide = false
+                } else {
+                    Toast.makeText(context, "未安装支付宝", Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    }
+
+    editingUtility?.let { kind ->
+        val current = when (kind) {
+            UtilityKind.ELECTRICITY -> utilityState.electricity?.threshold
+                ?: settings.electricityThreshold
+            UtilityKind.WATER -> utilityState.water?.threshold
+                ?: settings.waterThreshold
+        }
+        UtilityThresholdDialog(
+            kind = kind,
+            current = current,
+            onDismiss = { editingUtility = null },
+            onSave = { value ->
+                viewModel.setUtilityThreshold(kind, value)
+                editingUtility = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun AlipayRechargeDialog(
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+) {
+    val installed = AlipayCampusCard.isInstalled(LocalContext.current)
+    val clipboard = LocalClipboardManager.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("支付宝校园卡充值") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("合肥工业大学 · 翡翠湖校区", fontWeight = FontWeight.SemiBold)
+                Text(AlipayCampusCard.GUIDE)
+                Text(
+                    "慧新易校不承载校园卡充值，充值由支付宝的校园派/校园一卡通完成。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { clipboard.setText(AnnotatedString("校园一卡通")) },
+                ) { Text("复制搜索词「校园一卡通」") }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onOpen, enabled = installed) {
+                Text(if (installed) "打开支付宝" else "未安装支付宝")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
+private fun UtilityThresholdDialog(
+    kind: UtilityKind,
+    current: Double,
+    onDismiss: () -> Unit,
+    onSave: (Double) -> Unit,
+) {
+    var text by remember(kind, current) {
+        mutableStateOf(String.format(Locale.CHINA, "%.2f", current))
+    }
+    val value = text.toDoubleOrNull()
+    val unit = if (kind == UtilityKind.ELECTRICITY) "度" else "元"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (kind == UtilityKind.ELECTRICITY) "电费提醒阈值" else "水控提醒阈值") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("余额低于该值时提醒，每天最多一次。")
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("阈值（$unit）") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { value?.takeIf { it > 0 }?.let(onSave) },
+                enabled = value != null && value > 0,
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
 }
 
 @Composable
@@ -581,6 +688,7 @@ private fun UtilitySection(
     state: CampusUtilityState,
     onRefresh: () -> Unit,
     onRecharge: (Int) -> Unit,
+    onEditThreshold: (UtilityKind) -> Unit,
 ) {
     SettingsCard(title = "生活缴费", icon = Icons.Rounded.Bolt) {
         UtilityRow(
@@ -588,6 +696,7 @@ private fun UtilitySection(
             reading = state.electricity,
             emptyText = "暂未读取",
             onRecharge = { onRecharge(1) },
+            onEditThreshold = { onEditThreshold(UtilityKind.ELECTRICITY) },
         )
         HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
         UtilityRow(
@@ -595,6 +704,7 @@ private fun UtilitySection(
             reading = state.water,
             emptyText = "暂未读取",
             onRecharge = { onRecharge(222) },
+            onEditThreshold = { onEditThreshold(UtilityKind.WATER) },
         )
         state.error?.let { error ->
             Text(
@@ -609,7 +719,7 @@ private fun UtilitySection(
                 Text(if (state.isSyncing) "同步中..." else "刷新电费/水控")
             }
             Text(
-                text = "电费阈值来自学校配置；水控默认 5 元。",
+                text = "点击铅笔修改阈值；默认电费 10 度、水控 5 元。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -623,6 +733,7 @@ private fun UtilityRow(
     reading: UtilityReading?,
     emptyText: String,
     onRecharge: () -> Unit,
+    onEditThreshold: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
@@ -650,6 +761,14 @@ private fun UtilityRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        IconButton(onClick = onEditThreshold) {
+            Icon(
+                Icons.Rounded.Edit,
+                contentDescription = "修改提醒阈值",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
         }
         TextButton(onClick = onRecharge) { Text("去充值") }
     }

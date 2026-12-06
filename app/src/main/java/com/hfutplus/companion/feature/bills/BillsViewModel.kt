@@ -32,6 +32,27 @@ data class BillsUiState(
             return bills.filter { it.isIncome && it.occurredAt.startsWith(prefix) }
                 .sumOf { it.amountCents }
         }
+
+    val categoryExpenses: List<Pair<String, Long>>
+        get() {
+            val prefix = LocalDate.now().toString().substring(0, 7)
+            return bills.filter { !it.isIncome && it.occurredAt.startsWith(prefix) }
+                .groupBy(::categoryOf)
+                .mapValues { (_, rows) -> rows.sumOf { it.amountCents } }
+                .toList()
+                .sortedByDescending { it.second }
+        }
+}
+
+fun categoryOf(bill: CampusBill): String {
+    val text = "${bill.merchant} ${bill.type}"
+    return when {
+        listOf("食堂", "点心", "主食", "餐厅", "美食", "面馆", "饭").any(text::contains) -> "餐饮"
+        listOf("超市", "便利店", "购物", "商场").any(text::contains) -> "购物"
+        listOf("开水炉", "水控", "电费", "洗衣", "浴").any(text::contains) -> "生活缴费"
+        listOf("教育", "书店", "打印", "文具").any(text::contains) -> "学习"
+        else -> "其他"
+    }
 }
 
 class BillsViewModel(

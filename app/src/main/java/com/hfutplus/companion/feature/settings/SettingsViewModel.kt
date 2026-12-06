@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hfutplus.companion.core.model.AppSettings
 import com.hfutplus.companion.core.model.ThemeMode
+import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
@@ -56,6 +57,17 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsRepository.setWeatherNotifyEnabled(enabled)
             if (enabled) weatherRepository.refresh()
+        }
+    }
+
+    fun setUtilityThreshold(kind: UtilityKind, value: Double) {
+        if (value <= 0) return
+        viewModelScope.launch {
+            when (kind) {
+                UtilityKind.ELECTRICITY -> settingsRepository.setElectricityThreshold(value)
+                UtilityKind.WATER -> settingsRepository.setWaterThreshold(value)
+            }
+            campusCardRepository.refreshUtilities()
         }
     }
 

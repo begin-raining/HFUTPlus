@@ -63,6 +63,8 @@ data class AppSettings(
     val lastWaterNotifiedEpochDay: Long? = null,
     val weatherNotifyEnabled: Boolean = true,
     val lastRainNotifiedEpochDay: Long? = null,
+    val electricityThreshold: Double = 10.0,
+    val waterThreshold: Double = 5.0,
 )
 
 data class PeriodTime(

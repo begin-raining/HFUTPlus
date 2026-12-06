@@ -36,6 +36,8 @@ class SettingsRepository(private val context: Context) {
         val lastWaterNotified = longPreferencesKey("last_water_notified")
         val weatherNotifyEnabled = booleanPreferencesKey("weather_notify_enabled")
         val lastRainNotified = longPreferencesKey("last_rain_notified")
+        val electricityThreshold = doublePreferencesKey("electricity_threshold")
+        val waterThreshold = doublePreferencesKey("water_threshold")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -68,6 +70,10 @@ class SettingsRepository(private val context: Context) {
             weatherNotifyEnabled = preferences[Keys.weatherNotifyEnabled]
                 ?: defaults.weatherNotifyEnabled,
             lastRainNotifiedEpochDay = preferences[Keys.lastRainNotified],
+            electricityThreshold = preferences[Keys.electricityThreshold]
+                ?: defaults.electricityThreshold,
+            waterThreshold = preferences[Keys.waterThreshold]
+                ?: defaults.waterThreshold,
         )
     }
 
@@ -123,6 +129,14 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.lastRainNotified] = epochDay }
     }
 
+    suspend fun setElectricityThreshold(value: Double) {
+        context.settingsDataStore.edit { it[Keys.electricityThreshold] = value }
+    }
+
+    suspend fun setWaterThreshold(value: Double) {
+        context.settingsDataStore.edit { it[Keys.waterThreshold] = value }
+    }
+
     companion object {
         fun defaultSettings(): AppSettings = AppSettings(
             semesterName = "2026-2027 学年第一学期",
@@ -139,6 +153,8 @@ class SettingsRepository(private val context: Context) {
             lastWaterNotifiedEpochDay = null,
             weatherNotifyEnabled = true,
             lastRainNotifiedEpochDay = null,
+            electricityThreshold = 10.0,
+            waterThreshold = 5.0,
         )
     }
 }

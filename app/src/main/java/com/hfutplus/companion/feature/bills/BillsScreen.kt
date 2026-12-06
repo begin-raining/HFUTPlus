@@ -1,6 +1,7 @@
 package com.hfutplus.companion.feature.bills
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,14 +24,21 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +53,7 @@ import com.hfutplus.companion.core.util.TimeUtils
 import java.time.LocalDate
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BillsScreen(
     container: com.hfutplus.companion.AppContainer,
@@ -54,6 +63,7 @@ fun BillsScreen(
         factory = BillsViewModel.factory(container.campusCardRepository),
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var selectedBill by remember { mutableStateOf<CampusBill?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -119,10 +129,19 @@ fun BillsScreen(
                         )
                     }
                     items(bills, key = { it.orderId }) { bill ->
-                        BillRow(bill)
+                        BillRow(bill, onClick = { selectedBill = bill })
                     }
                 }
             }
+        }
+    }
+
+    selectedBill?.let { bill ->
+        ModalBottomSheet(
+            onDismissRequest = { selectedBill = null },
+            sheetState = rememberModalBottomSheetState(),
+        ) {
+            BillDetail(bill)
         }
     }
 }
@@ -137,32 +156,54 @@ private fun BillSummary(state: BillsUiState) {
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 1.dp,
     ) {
-        Row(modifier = Modifier.padding(16.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("本月支出", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = String.format(Locale.CHINA, "¥%.2f", state.monthExpenseCents / 100.0),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("本月支出", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = String.format(Locale.CHINA, "¥%.2f", state.monthExpenseCents / 100.0),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("本月收入", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = String.format(Locale.CHINA, "¥%.2f", state.monthIncomeCents / 100.0),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text("本月收入", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = String.format(Locale.CHINA, "¥%.2f", state.monthIncomeCents / 100.0),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
+            if (state.categoryExpenses.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.categoryExpenses.take(3).forEach { (category, amount) ->
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                category,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                String.format(Locale.CHINA, "¥%.2f", amount / 100.0),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BillRow(bill: CampusBill) {
+private fun BillRow(bill: CampusBill, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -208,6 +249,54 @@ private fun BillRow(bill: CampusBill) {
             color = if (bill.isIncome) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+@Composable
+private fun BillDetail(bill: CampusBill) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+    ) {
+        Text("账单详情", style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = String.format(
+                Locale.CHINA,
+                "%s¥%.2f",
+                if (bill.isIncome) "+" else "-",
+                bill.amountYuan,
+            ),
+            style = MaterialTheme.typography.displaySmall,
+            color = if (bill.isIncome) MaterialTheme.colorScheme.secondary
+            else MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Text(
+            if (bill.isIncome) "收入" else "支出",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+        DetailRow("商户", bill.merchant.ifBlank { "—" })
+        DetailRow("类型", bill.type.ifBlank { "—" })
+        DetailRow("分类", categoryOf(bill))
+        DetailRow("时间", bill.occurredAt)
+        DetailRow("订单号", bill.orderId)
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(modifier = Modifier.padding(vertical = 5.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(62.dp),
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
