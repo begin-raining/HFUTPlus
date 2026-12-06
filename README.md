@@ -1,0 +1,112 @@
+# HFUT+ 助手 / HFUTPlus
+
+把合肥工业大学的 HFUT+ 小程序体验，做成一个**可维护、可扩展、离线优先**的 Android 客户端。
+
+> 这是个人学习项目，不是学校官方客户端。项目不使用、不内置、不重新分发原小程序的代码或资源；学校接口只使用使用者本人的登录会话。UI 方向参考用户提供的截图；内置课表来自本人教务系统账号。
+
+## 真机预览
+
+| 课表 | 日程 |
+|---|---|
+| ![课表](docs/images/app-light.png) | ![日程](docs/images/app-agenda.png) |
+
+| 待做 | 第 1 周 |
+|---|---|
+| ![待做](docs/images/app-todo.png) | ![第 1 周](docs/images/app-week1.png) |
+
+## 现在有什么
+
+- Kotlin + Jetpack Compose + Material 3，Android 8.0+（minSdk 26）。
+- 三种主模式：**课表 / 日程 / 待做**，底部四个入口：课表、日程、待做、我的。
+- 课表网格：周切换、当前周、7 天、12 节、课程块、课程详情底部弹层。
+- 日程：周日期条、当天课程时间线、当天待办、逾期待办。
+- 待办：增删改查、优先级、截止日期、完成状态、筛选。
+- 设置：学期名称/第 1 周日期/总周数、外观（浅色/深色/跟随系统）、校园卡余额自动读取与阈值、清空本地数据。
+- 慧新易校：学号/密码登录后自动读取余额；6 小时后台刷新 + 打开应用刷新；账号密码用 Android Keystore 加密。
+- 桌面小组件：今日课程、待办数量、逾期/余额提醒。
+- 预留接口：`CampusCardGateway`、`LedgerGateway`、`AssistantGateway`、`DshBridgeGateway`。
+- 内置 **2026-2027 学年第一学期真实课表**：16 门课、30 个时间段，来自本人教务系统；首启由 `assets/timetable_2026_1.json` 解析导入。
+- 真实课表已核对：第 13 周与教务系统一致，作息时间（1-2 节 08:00-09:40 等）一致。
+
+## 快速开始
+
+### Android Studio（推荐给日常开发）
+
+1. 用 Android Studio 打开本目录。
+2. 让 IDE 使用 **JDK 21**。
+3. 等待 Gradle Sync，运行 `app`。
+4. 如果 `local.properties` 的 `sdk.dir` 不是你机器上的路径，改成自己的 Android SDK 路径。
+
+### 命令行（本仓库已验证的本地工具链）
+
+```powershell
+$env:JAVA_HOME = 'E:\DSH_WorkSpace\_toolchain\jdk\jdk-21.0.13.1+2'
+$env:ANDROID_HOME = 'E:\DSH_WorkSpace\_toolchain\android-sdk'
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:GRADLE_USER_HOME = 'E:\DSH_WorkSpace\_toolchain\gradle-home'
+$env:TEMP = 'E:\DSH_WorkSpace\_toolchain\tmp'
+$env:TMP = $env:TEMP
+
+cd E:\DSH_WorkSpace\HFUTPlus
+.\gradlew.bat :app:assembleDebug "-Duser.home=E:\DSH_WorkSpace\_toolchain\userhome"
+```
+
+产物：`app/build/outputs/apk/debug/app-debug.apk`。
+
+> 当前机器的 `C:\Users\huang\.android` 无法写 debug keystore，因此命令显式把 `user.home` 指到 `_toolchain\userhome`。正常电脑不需要这个参数；也可以直接运行 `tools\build-debug.ps1`。
+
+> 第一次构建会下载 Gradle 与依赖，需要网络。Gradle Wrapper 的 distributionUrl 指向腾讯镜像，避免 `services.gradle.org` 在当前网络下超时。
+
+## 目录
+
+```text
+app/src/main/java/com/hfutplus/companion/
+  core/model/          领域模型、周次表达式、作息时间、扩展端口
+  core/design/         Compose 主题、课程配色、通用组件
+  core/util/           日期/周次工具
+  data/local/          Room 实体、DAO、数据库、首启导入
+  data/import/         JSON 课表解析器（后续 HTML/HAR 导入复用）
+  data/repository/     仓库与未配置网关的空实现
+  data/settings/       DataStore 设置
+  feature/timetable/   课表模式
+  feature/agenda/      日程模式
+  feature/todo/        待做清单
+  feature/settings/    我的/设置
+  widget/              Glance 桌面小组件 + WorkManager
+docs/                  架构、数据源、逆向采集、路线图、学习路径
+tools/                 构建、安装、ADB 采集脚本
+```
+
+## 真机验收
+
+1. 手机打开 USB 调试，连接电脑并允许 RSA。
+2. 运行 `tools\check-env.ps1` 确认设备在线。
+3. 运行 `tools\install-debug.ps1` 安装并启动，自动截图到 `captures/`。
+4. 首次启动应看到“第 13 周”真实课表（学期从 2026-09-07 开始）。
+5. 切到“日程”“待做”“我的”，检查空状态和设置。
+6. 长按桌面空白 → 小组件 → 找到“HFUT+ 助手”的“今日课表”。
+
+## 文档
+
+- [项目目标与边界](docs/01-project-charter.md)
+- [要提供的信息与数据获取方式](docs/02-data-sources.md)
+- [架构与扩展点](docs/03-architecture.md)
+- [分阶段路线图](docs/04-roadmap.md)
+- [学习路径](docs/05-learning-path.md)
+- [API 调研记录](docs/06-api-notes.md)
+- [慧新易校自动读取](docs/08-campus-card.md)
+
+## 重要假设（需要你确认）
+
+1. 第 13 周对应 **2026-11-30 ~ 2026-12-06**，第 1 周为 **2026-09-07**，与教务系统页面一致。
+2. 作息时间已按教务系统课表核对：1-2 节 08:00-09:40，3-4 节 10:00-11:40，5-6 节 14:00-15:40，7-8 节 16:00-17:40。配置在 `CampusSchedule.kt`。
+3. 真实课表的周次/单双周/换教室已写入 `assets/timetable_2026_1.json`；后续接 HTML/HAR 时复用 `TimetableJsonImporter`。
+4. “慧新易校”的包名、接口、深链尚未采集；当前只支持手动记录余额，不伪造请求。
+5. AI 管家、记账同步、DSH 远程桥只有接口和占位，没有假装可用。
+
+## 许可与安全
+
+- 不要提交 `local.properties`、cookie、token、账号密码、HAR 原文件（含敏感头）。
+- 采集网络请求前先脱敏：删除 `Cookie`、`Authorization`、学号、手机号。
+- 若遇到证书固定/加固/签名校验，不绕过；改用学校官方导出、手动录入或本人可见页面解析。
+- 项目仅用于个人学习与互操作，不对外分发原小程序资源。

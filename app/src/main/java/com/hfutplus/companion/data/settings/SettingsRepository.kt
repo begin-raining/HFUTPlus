@@ -1,0 +1,99 @@
+package com.hfutplus.companion.data.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.hfutplus.companion.core.model.AppSettings
+import com.hfutplus.companion.core.model.ThemeMode
+import com.hfutplus.companion.core.util.TimeUtils
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+import java.time.LocalDate
+
+private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+    private object Keys {
+        val semesterName = stringPreferencesKey("semester_name")
+        val semesterStart = stringPreferencesKey("semester_start")
+        val totalWeeks = intPreferencesKey("total_weeks")
+        val campusBalance = doublePreferencesKey("campus_balance")
+        val campusThreshold = doublePreferencesKey("campus_threshold")
+        val assistantEnabled = booleanPreferencesKey("assistant_enabled")
+        val seeded = booleanPreferencesKey("seeded")
+        val themeMode = stringPreferencesKey("theme_mode")
+    }
+
+    val settings: Flow<AppSettings> = context.settingsDataStore.data
+        .catch { error ->
+            if (error is IOException) emit(androidx.datastore.preferences.core.emptyPreferences())
+            else throw error
+        }
+        .map(::toSettings)
+
+    private fun toSettings(preferences: Preferences): AppSettings {
+        val defaults = defaultSettings()
+        return AppSettings(
+            semesterName = preferences[Keys.semesterName] ?: defaults.semesterName,
+            semesterStart = preferences[Keys.semesterStart]
+                ?.let(TimeUtils::parseIsoOrNull)
+                ?: defaults.semesterStart,
+            totalWeeks = (preferences[Keys.totalWeeks] ?: defaults.totalWeeks).coerceIn(1, 30),
+            campusCardBalance = preferences[Keys.campusBalance],
+            campusCardThreshold = preferences[Keys.campusThreshold] ?: defaults.campusCardThreshold,
+            assistantEnabled = preferences[Keys.assistantEnabled] ?: defaults.assistantEnabled,
+            seeded = preferences[Keys.seeded] ?: defaults.seeded,
+            themeMode = preferences[Keys.themeMode]
+                ?.let { value -> ThemeMode.entries.firstOrNull { it.name == value } }
+                ?: defaults.themeMode,
+        )
+    }
+
+    suspend fun setSemester(name: String, start: LocalDate, totalWeeks: Int) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[Keys.semesterName] = name.trim().ifBlank { defaultSettings().semesterName }
+            preferences[Keys.semesterStart] = TimeUtils.formatIso(start)
+            preferences[Keys.totalWeeks] = totalWeeks.coerceIn(1, 30)
+        }
+    }
+
+    suspend fun setCampusCard(balance: Double?, threshold: Double) {
+        context.settingsDataStore.edit { preferences ->
+            if (balance == null) preferences.remove(Keys.campusBalance)
+            else preferences[Keys.campusBalance] = balance
+            preferences[Keys.campusThreshold] = threshold.coerceAtLeast(0.0)
+        }
+    }
+
+    suspend fun setAssistantEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.assistantEnabled] = enabled }
+    }
+
+    suspend fun setSeeded() {
+        context.settingsDataStore.edit { it[Keys.seeded] = true }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.settingsDataStore.edit { it[Keys.themeMode] = mode.name }
+    }
+
+    companion object {
+        fun defaultSettings(): AppSettings = AppSettings(
+            semesterName = "2026-2027 学年第一学期",
+            semesterStart = LocalDate.of(2026, 9, 7),
+            totalWeeks = 20,
+            campusCardBalance = null,
+            campusCardThreshold = 30.0,
+            assistantEnabled = false,
+            seeded = false,
+            themeMode = ThemeMode.LIGHT,
+        )
+    }
+}

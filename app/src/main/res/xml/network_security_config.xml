@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- 慧新易校/一卡通接口目前只提供明文 HTTP，限定到该地址。 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">121.251.19.62</domain>
+    </domain-config>
+</network-security-config>

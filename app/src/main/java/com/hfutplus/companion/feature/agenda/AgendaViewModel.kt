@@ -1,0 +1,118 @@
+package com.hfutplus.companion.feature.agenda
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.hfutplus.companion.core.model.CampusSchedule
+import com.hfutplus.companion.core.model.ScheduleEntry
+import com.hfutplus.companion.core.model.TodoItem
+import com.hfutplus.companion.core.util.TimeUtils
+import com.hfutplus.companion.data.repository.CourseRepository
+import com.hfutplus.companion.data.repository.TodoRepository
+import com.hfutplus.companion.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class AgendaUiState(
+    val selectedDate: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.now(),
+    val weekDates: List<LocalDate> = emptyList(),
+    val selectedWeek: Int = 1,
+    val totalWeeks: Int = 20,
+    val semesterName: String = "",
+    val entries: List<ScheduleEntry> = emptyList(),
+    val dayTodos: List<TodoItem> = emptyList(),
+    val overdueTodos: List<TodoItem> = emptyList(),
+    val classDates: Set<LocalDate> = emptySet(),
+    val todoDates: Set<LocalDate> = emptySet(),
+    val isLoading: Boolean = true,
+)
+
+class AgendaViewModel(
+    courseRepository: CourseRepository,
+    private val todoRepository: TodoRepository,
+    settingsRepository: SettingsRepository,
+) : ViewModel() {
+    private val selectedDate = MutableStateFlow(LocalDate.now())
+
+    val uiState = combine(
+        courseRepository.sessions,
+        todoRepository.todos,
+        settingsRepository.settings,
+        selectedDate,
+    ) { sessions, todos, settings, date ->
+        val week = TimeUtils.weekOfDate(settings.semesterStart, date)
+        val weekDates = TimeUtils.weekDates(settings.semesterStart, week)
+        val activeSessions = sessions.filter { it.weeks.isActive(week) }
+        val entries = activeSessions
+            .filter { it.dayOfWeek == date.dayOfWeek.value }
+            .mapNotNull { session ->
+                val start = CampusSchedule.forPeriod(session.startPeriod)?.start ?: return@mapNotNull null
+                val end = CampusSchedule.forPeriod(session.endPeriod)?.end ?: return@mapNotNull null
+                ScheduleEntry(session, start, end)
+            }
+            .sortedBy { it.start }
+
+        val classDates = weekDates.mapIndexedNotNull { index, dayDate ->
+            dayDate.takeIf { activeSessions.any { session -> session.dayOfWeek == index + 1 } }
+        }.toSet()
+
+        AgendaUiState(
+            selectedDate = date,
+            today = LocalDate.now(),
+            weekDates = weekDates,
+            selectedWeek = week,
+            totalWeeks = settings.totalWeeks,
+            semesterName = settings.semesterName,
+            entries = entries,
+            dayTodos = todos.filter { it.dueDate == date },
+            overdueTodos = todos.filter { todo ->
+                !todo.isDone && todo.dueDate != null && todo.dueDate < date
+            },
+            classDates = classDates,
+            todoDates = todos.mapNotNull { it.dueDate }.toSet(),
+            isLoading = false,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AgendaUiState(),
+    )
+
+    fun selectDate(date: LocalDate) {
+        selectedDate.value = date
+    }
+
+    fun shiftDay(delta: Long) {
+        selectedDate.value = selectedDate.value.plusDays(delta)
+    }
+
+    fun shiftWeek(delta: Long) {
+        selectedDate.value = selectedDate.value.plusWeeks(delta)
+    }
+
+    fun goToday() {
+        selectedDate.value = LocalDate.now()
+    }
+
+    fun toggleTodo(todo: TodoItem) {
+        viewModelScope.launch { todoRepository.setDone(todo, !todo.isDone) }
+    }
+
+    companion object {
+        fun factory(
+            courseRepository: CourseRepository,
+            todoRepository: TodoRepository,
+            settingsRepository: SettingsRepository,
+        ) = viewModelFactory {
+            initializer {
+                AgendaViewModel(courseRepository, todoRepository, settingsRepository)
+            }
+        }
+    }
+}

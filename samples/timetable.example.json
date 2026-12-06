@@ -1,0 +1,79 @@
+{
+  "semester": {
+    "name": "2026-2027 学年第一学期",
+    "startDate": "2026-09-07",
+    "totalWeeks": 20
+  },
+  "courses": [
+    {
+      "name": "概率论与数理统计",
+      "teacher": "",
+      "colorIndex": 0,
+      "sessions": [
+        {
+          "dayOfWeek": 1,
+          "startPeriod": 3,
+          "endPeriod": 4,
+          "room": "翠三教204",
+          "weeks": "1-16"
+        },
+        {
+          "dayOfWeek": 2,
+          "startPeriod": 1,
+          "endPeriod": 2,
+          "room": "翠三教204",
+          "weeks": "1-16"
+        },
+        {
+          "dayOfWeek": 4,
+          "startPeriod": 1,
+          "endPeriod": 2,
+          "room": "翠三教204",
+          "weeks": "1-16"
+        }
+      ]
+    },
+    {
+      "name": "算法设计与分析",
+      "teacher": "",
+      "colorIndex": 1,
+      "sessions": [
+        {
+          "dayOfWeek": 3,
+          "startPeriod": 3,
+          "endPeriod": 4,
+          "room": "翠七教304",
+          "weeks": "1-16"
+        },
+        {
+          "dayOfWeek": 5,
+          "startPeriod": 3,
+          "endPeriod": 4,
+          "room": "翠七教304",
+          "weeks": "1-16"
+        }
+      ]
+    },
+    {
+      "name": "汇编语言程序设计",
+      "teacher": "",
+      "colorIndex": 3,
+      "sessions": [
+        {
+          "dayOfWeek": 1,
+          "startPeriod": 5,
+          "endPeriod": 6,
+          "room": "翠七教306",
+          "weeks": "1-16"
+        },
+        {
+          "dayOfWeek": 4,
+          "startPeriod": 7,
+          "endPeriod": 8,
+          "room": "翠七教306",
+          "weeks": "1-16"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+package com.hfutplus.companion.core.model
+
+import java.time.Instant
+
+/**
+ * 这些接口是后续三个方向的“插座”。MVP 只提供本地实现/空实现，
+ * 不让未经验证的学校接口或模型调用污染主业务。
+ */
+
+data class CampusUsage(
+    val label: String,
+    val value: String,
+)
+
+data class CampusCardSnapshot(
+    val balance: Double?,
+    val usages: List<CampusUsage> = emptyList(),
+    val updatedAt: Instant? = null,
+)
+
+interface CampusCardGateway {
+    val isConfigured: Boolean
+    suspend fun fetchSnapshot(): Result<CampusCardSnapshot>
+    fun rechargeDeepLink(): String?
+}
+
+data class LedgerEntry(
+    val externalId: String,
+    val amount: Double,
+    val category: String,
+    val note: String,
+    val occurredAt: Instant,
+)
+
+interface LedgerGateway {
+    suspend fun fetchSince(since: Instant): Result<List<LedgerEntry>>
+}
+
+data class AssistantContext(
+    val courses: List<CourseSession>,
+    val todos: List<TodoItem>,
+    val now: Instant,
+)
+
+data class AssistantReply(
+    val content: String,
+    val suggestedActions: List<String> = emptyList(),
+)
+
+interface AssistantGateway {
+    val isConfigured: Boolean
+    suspend fun chat(message: String, context: AssistantContext): Result<AssistantReply>
+}
+
+data class DshTask(
+    val title: String,
+    val detail: String,
+)
+
+interface DshBridgeGateway {
+    val isConfigured: Boolean
+    suspend fun submit(task: DshTask): Result<String>
+    suspend fun status(taskId: String): Result<String>
+}

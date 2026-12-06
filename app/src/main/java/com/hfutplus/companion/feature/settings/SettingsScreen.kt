@@ -1,0 +1,728 @@
+package com.hfutplus.companion.feature.settings
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.hfutplus.companion.AppContainer
+import com.hfutplus.companion.BuildConfig
+import com.hfutplus.companion.data.campuscard.CampusCardSyncState
+import com.hfutplus.companion.core.design.Cream
+import com.hfutplus.companion.core.design.Orange
+import com.hfutplus.companion.core.design.OrangeSoft
+import com.hfutplus.companion.core.model.AppSettings
+import com.hfutplus.companion.core.model.ThemeMode
+import com.hfutplus.companion.core.util.TimeUtils
+import java.time.LocalDate
+import java.util.Locale
+
+@Composable
+fun SettingsScreen(container: AppContainer) {
+    val viewModel: SettingsViewModel = viewModel(
+        factory = SettingsViewModel.factory(
+            container.settingsRepository,
+            container.courseRepository,
+            container.todoRepository,
+            container.campusCardRepository,
+        ),
+    )
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val campusCardState by viewModel.campusCardState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var showSemesterDialog by remember { mutableStateOf(false) }
+    var showBalanceDialog by remember { mutableStateOf(false) }
+    var showCampusLoginDialog by remember { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 18.dp,
+            end = 18.dp,
+            top = 14.dp,
+            bottom = 28.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column {
+                Text(
+                    text = "我的",
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Text(
+                    text = "本地优先 · 非官方客户端",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        item { ProfileCard(settings) }
+        item {
+            SettingsCard(title = "外观", icon = Icons.Rounded.Palette) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            label = { Text(mode.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        )
+                    }
+                }
+                Text(
+                    text = "默认浅色，贴近 HFUT+ 小程序的观感；也可以跟随系统或固定深色。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        item {
+            SettingsCard(
+                title = "学期设置",
+                icon = Icons.Rounded.School,
+                action = {
+                    TextButton(onClick = { showSemesterDialog = true }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("编辑")
+                    }
+                },
+            ) {
+                SettingRow("学期", settings.semesterName)
+                SettingRow("第 1 周开始", TimeUtils.formatIso(settings.semesterStart))
+                SettingRow("总周数", "${settings.totalWeeks} 周")
+                Text(
+                    text = "第 1 周日期决定“当前周”和每日课程日期。换学期时先改这里。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        item {
+            CampusCardSection(
+                settings = settings,
+                sync = campusCardState,
+                onManualEdit = { showBalanceDialog = true },
+                onConnect = { showCampusLoginDialog = true },
+                onRefresh = viewModel::refreshCampusCard,
+                onDisconnect = viewModel::disconnectCampusCard,
+                onOpenRecharge = {
+                    Toast.makeText(
+                        context,
+                        "充值深链待接入；目前请打开慧新易校完成充值。",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                },
+            )
+        }
+        item {
+            SettingsCard(
+                title = "AI 管家",
+                icon = Icons.Rounded.AutoAwesome,
+                action = {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(6.dp),
+                    ) {
+                        Text(
+                            text = "预留",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("把课表、待办和余额交给私人管家", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "接口已按 AssistantGateway 预留；接入模型后再开启，避免半成品功能误导。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.assistantEnabled,
+                        onCheckedChange = null,
+                        enabled = false,
+                    )
+                }
+            }
+        }
+        item {
+            SettingsCard(title = "数据与隐私", icon = Icons.Rounded.Lock) {
+                InfoRow(
+                    icon = Icons.Rounded.Storage,
+                    title = "本地数据库",
+                    subtitle = "课表和待办保存在设备的 Room 数据库中。",
+                )
+                InfoRow(
+                    icon = Icons.Rounded.CloudOff,
+                    title = "还没有云端同步",
+                    subtitle = "备份、导出和跨设备同步将在接入真实数据后实现。",
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showClearDialog = true }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "清空本地课表与待办",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+        item {
+            SettingsCard(title = "关于", icon = Icons.Rounded.Info) {
+                SettingRow("版本", BuildConfig.VERSION_NAME)
+                SettingRow("应用", "HFUT+ 助手（个人学习项目）")
+                SettingRow("数据", "首启导入教务系统真实课表")
+                Text(
+                    text = "本项目不绕过学校登录、不内置他人账号、不重新分发原小程序资源。接入学校接口时使用你本人的会话。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+
+    if (showSemesterDialog) {
+        SemesterDialog(
+            initial = settings,
+            onDismiss = { showSemesterDialog = false },
+            onConfirm = { name, start, weeks ->
+                viewModel.updateSemester(name, start, weeks)
+                showSemesterDialog = false
+            },
+        )
+    }
+
+    if (showBalanceDialog) {
+        BalanceDialog(
+            initial = settings,
+            onDismiss = { showBalanceDialog = false },
+            onConfirm = { balance, threshold ->
+                viewModel.updateCampusCard(balance, threshold)
+                showBalanceDialog = false
+            },
+        )
+    }
+
+    if (showCampusLoginDialog) {
+        CampusLoginDialog(
+            isConnecting = campusCardState.isSyncing,
+            onDismiss = { showCampusLoginDialog = false },
+            onConfirm = { username, password ->
+                viewModel.connectCampusCard(username, password)
+                showCampusLoginDialog = false
+            },
+        )
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("清空本地数据") },
+            text = {
+                Text("会删除所有课表和待办（包括首启导入的课表），此操作不可撤销。确定继续吗？")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearAllData()
+                        showClearDialog = false
+                        Toast.makeText(context, "已清空本地数据", Toast.LENGTH_SHORT).show()
+                    },
+                ) { Text("清空") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) { Text("取消") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ProfileCard(settings: AppSettings) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Orange, Color(0xFFF2A15F)),
+                ),
+            )
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .background(Color.White.copy(alpha = 0.2f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "+",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = "合肥工业大学",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                )
+                Text(
+                    text = settings.semesterName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.86f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CampusCardSection(
+    settings: AppSettings,
+    sync: CampusCardSyncState,
+    onManualEdit: () -> Unit,
+    onConnect: () -> Unit,
+    onRefresh: () -> Unit,
+    onDisconnect: () -> Unit,
+    onOpenRecharge: () -> Unit,
+) {
+    val low = settings.campusCardBalance != null &&
+        settings.campusCardBalance < settings.campusCardThreshold
+    val statusText = when {
+        low -> "余额偏低"
+        sync.isConfigured -> "自动同步"
+        settings.campusCardBalance != null -> "已记录"
+        else -> "未连接"
+    }
+    SettingsCard(
+        title = "校园卡",
+        icon = Icons.Rounded.AccountBalanceWallet,
+        action = {
+            Surface(
+                color = if (low) MaterialTheme.colorScheme.errorContainer
+                else MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(6.dp),
+            ) {
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (low) MaterialTheme.colorScheme.onErrorContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        },
+    ) {
+        Text(
+            text = when {
+                sync.isSyncing -> "正在从慧新易校读取余额..."
+                sync.isConfigured -> "已连接慧新易校；打开应用或定时任务会自动刷新。"
+                else -> "连接慧新易校后自动读取余额，也可以手动记录。"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (settings.campusCardBalance != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = "¥ ",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = String.format(Locale.CHINA, "%.2f", settings.campusCardBalance),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "低于 ¥${String.format(Locale.CHINA, "%.2f", settings.campusCardThreshold)} 时提醒",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+        }
+        sync.error?.let { error ->
+            Text(
+                text = error,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = if (sync.isConfigured) onRefresh else onConnect,
+                enabled = !sync.isSyncing,
+            ) {
+                Text(
+                    when {
+                        sync.isSyncing -> "同步中..."
+                        sync.isConfigured -> "刷新余额"
+                        else -> "连接慧新易校"
+                    },
+                )
+            }
+            OutlinedButton(onClick = onManualEdit) { Text("手动记录") }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onOpenRecharge) { Text("去充值") }
+            if (sync.isConfigured) {
+                TextButton(onClick = onDisconnect) { Text("断开连接") }
+            }
+        }
+        Text(
+            text = "账号密码仅保存在本机 Keystore 加密存储；不会写入项目或日志。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    title: String,
+    icon: ImageVector,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 1.dp,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                action?.invoke()
+            }
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun InfoRow(icon: ImageVector, title: String, subtitle: String) {
+    Row(
+        modifier = Modifier.padding(vertical = 5.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CampusLoginDialog(
+    isConnecting: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("连接慧新易校") },
+        text = {
+            Column {
+                Text(
+                    text = "使用你在慧新易校登录的学号和密码。账号密码只保存在本机 Keystore 加密存储，用于自动刷新余额。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it.filter(Char::isDigit) },
+                    label = { Text("学号") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("密码") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(username, password) },
+                enabled = !isConnecting && username.isNotBlank() && password.isNotBlank(),
+            ) { Text(if (isConnecting) "连接中..." else "连接") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
+private fun SemesterDialog(
+    initial: AppSettings,
+    onDismiss: () -> Unit,
+    onConfirm: (String, LocalDate, Int) -> Unit,
+) {
+    var name by remember { mutableStateOf(initial.semesterName) }
+    var startText by remember { mutableStateOf(TimeUtils.formatIso(initial.semesterStart)) }
+    var weeksText by remember { mutableStateOf(initial.totalWeeks.toString()) }
+    val start = TimeUtils.parseIsoOrNull(startText)
+    val weeks = weeksText.toIntOrNull()
+    val valid = start != null && weeks != null && weeks in 1..30
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("学期设置") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("学期名称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = startText,
+                    onValueChange = { startText = it },
+                    label = { Text("第 1 周开始日期") },
+                    placeholder = { Text("2026-09-07") },
+                    singleLine = true,
+                    isError = start == null,
+                    supportingText = { Text("格式 YYYY-MM-DD，必须是周一") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = weeksText,
+                    onValueChange = { weeksText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("总周数") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (start != null && weeks != null) onConfirm(name, start, weeks) },
+                enabled = valid,
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
+private fun BalanceDialog(
+    initial: AppSettings,
+    onDismiss: () -> Unit,
+    onConfirm: (Double?, Double) -> Unit,
+) {
+    var balanceText by remember {
+        mutableStateOf(initial.campusCardBalance?.let { String.format(Locale.CHINA, "%.2f", it) } ?: "")
+    }
+    var thresholdText by remember {
+        mutableStateOf(String.format(Locale.CHINA, "%.2f", initial.campusCardThreshold))
+    }
+    val balance = balanceText.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    val threshold = thresholdText.toDoubleOrNull()
+    val valid = (balanceText.isBlank() || balance != null) && threshold != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("记录校园卡余额") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = balanceText,
+                    onValueChange = { balanceText = it },
+                    label = { Text("当前余额（元）") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = thresholdText,
+                    onValueChange = { thresholdText = it },
+                    label = { Text("提醒阈值（元）") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = "余额会自动刷新；低余额目前只在应用内标记，系统通知下一步接入。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (threshold != null) onConfirm(balance, threshold) },
+                enabled = valid,
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}

@@ -1,0 +1,54 @@
+# 慧新易校自动读取（已接通余额）
+
+## 结论
+
+余额自动读取已经跑通：
+
+- 包名：`com.synjones.mobilegroup.ECampus`
+- 服务地址：`http://121.251.19.62`（目前只有明文 HTTP，已限定放行）
+- 登录：`POST /berserker-auth/oauth/token`，password grant
+- 余额：`GET /berserker-app/ykt/tsm/queryCard`
+- 鉴权头：`synjones-auth: bearer <access_token>`
+- 余额字段：`data.card[0].db_balance`（分）+ `unsettle_amount`（分）
+
+已用本人账号验证：返回 200，余额正确解析为元。
+
+## 实现
+
+```text
+设置页输入学号/密码
+  → CampusCardApi.login()
+  → Android Keystore 加密保存账号/密码/token
+  → queryCard()
+  → SettingsRepository 写入余额
+  → 课表/设置/小组件共享
+```
+
+- `CampusCardRepository`：登录、刷新、断开、状态流。
+- `CampusCardSessionStore`：AES-GCM + Android Keystore，文件 `campus_card_secure.xml`。
+- `CampusCardSyncWorker`：每 6 小时后台刷新；`MainActivity.onResume` 也会触发一次。
+- 账号密码不写日志、不进 assets、不进 Room。
+
+## 安全边界
+
+- 这是**本人账号**的只读接入；没有实现转账/充值。
+- 账号密码由用户在 App 内输入，保存在本机 Keystore 加密存储。
+- token 约 70 天有效；过期后用保存的账号密码重新登录。
+- 明文 HTTP 只对 `121.251.19.62` 放行，不全局开启 `usesCleartextTraffic`。
+- 不绕过验证码、证书固定或设备绑定；如果学校后续改登录方式，需要重新适配。
+
+## 还没做
+
+- [ ] 账单明细自动读取（H5 `billList` 的接口还没定位）。
+- [ ] 用电/用水/网费用量。
+- [ ] 真实充值深链/Activity。
+- [ ] 低余额系统通知（现在只有应用内标记）。
+- [ ] 多卡/多账户切换。
+- [ ] token 刷新失败时的用户引导。
+
+## 下一阶段建议
+
+1. 用同样的 OAuth token 抓 H5 `billList` 页面请求，补账单缓存。
+2. 加通知渠道 + 阈值去重（每天最多一次）。
+3. 抓 `cardRecharge` 的 H5 地址/Intent，做“去充值”深链。
+4. 账单分类后，给未来的记账 App 留同步接口。

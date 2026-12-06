@@ -1,0 +1,43 @@
+# 真机验收记录
+
+## 设备
+
+- 型号：vivo V2564A
+- Android：16（SDK 36）
+- 分辨率：1440 × 3168
+- 密度：640 dpi（约 360dp 宽）
+- 连接方式：USB 调试，`adb devices` 可见
+- 当前安装包：`com.hfutplus.companion` / 0.1.0
+
+## 已验证
+
+- `adb install --no-streaming -r -t --user 0 app-debug.apk` 可安装。
+- 冷启动成功，首屏“第 13 周”真实课表正常渲染。
+- 已对照教务系统核对第 1 周/第 13 周课程、教室、周次。
+- 已核对作息：1-2 节 08:00-09:40，3-4 节 10:00-11:40，5-6 节 14:00-15:40，7-8 节 16:00-17:40。
+- 课表：7 天 × 12 节、课程卡片、日期、当前周、周切换。
+- 日程：周日期条、当天课程空状态、当天/逾期待办。
+- 待做：列表、筛选、完成状态、添加弹窗。
+- 我的：外观切换（浅色/深色/跟随系统）、学期设置、校园卡占位、关于。
+- 深色模式：顶部渐变已修复，网格线可见。
+- 小组件 provider 已注册（`dumpsys appwidget` 可见 `TodayWidgetReceiver`）。
+- 最终版已覆盖安装，真实课表数据保留。
+- 慧新易校自动读取已验证：App 内输入学号/密码 → 登录 → `queryCard` → 余额 106.23 元写入设置页。
+- 账号/密码/token 只存在 `campus_card_secure.xml`，AES-GCM + Android Keystore；`run-as` 检查未发现明文。
+- 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
+
+## 本机注意
+
+- 当前 Windows 用户的 `C:\Users\huang\.android` 对部分 Java 进程写入受限，构建时用：
+  `-Duser.home=E:\DSH_WorkSpace\_toolchain\userhome`。
+- `adb` 写 `C:\Users\huang\AppData\Local\Temp\adb.log` 会失败，运行前设置：
+  `$env:TEMP = 'E:\DSH_WorkSpace\_toolchain\tmp'`。
+- vivo 覆盖安装可能弹系统确认；如果返回 `INSTALL_FAILED_ABORTED: User rejected permissions`，需要在手机上点“允许/安装”，不要绕过。
+- 截屏用 `adb shell screencap -p /sdcard/x.png` + `adb pull`，不要用 PowerShell `>` 重定向（会写成 UTF-16 导致图片损坏）。
+
+## 截图
+
+- `docs/images/app-light.png`
+- `docs/images/app-week1.png`
+- `docs/images/app-agenda.png`
+- `docs/images/app-todo.png`

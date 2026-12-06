@@ -1,0 +1,75 @@
+package com.hfutplus.companion
+
+import android.content.Context
+import android.util.Log
+import com.hfutplus.companion.core.model.AssistantGateway
+import com.hfutplus.companion.core.model.CampusCardGateway
+import com.hfutplus.companion.core.model.DshBridgeGateway
+import com.hfutplus.companion.core.model.LedgerGateway
+import com.hfutplus.companion.data.campuscard.CampusCardRepository
+import com.hfutplus.companion.data.local.AppDatabase
+import com.hfutplus.companion.data.local.DatabaseSeeder
+import com.hfutplus.companion.data.repository.CourseRepository
+import com.hfutplus.companion.data.repository.TodoRepository
+import com.hfutplus.companion.data.repository.UnconfiguredAssistantGateway
+import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
+import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
+import com.hfutplus.companion.data.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * 手写依赖容器。项目规模还不需要 Hilt；这样也能让学习者清楚看到依赖关系。
+ * 将来拆模块时，把这里的构造按 feature 拆成多个 container 即可。
+ */
+class AppContainer(context: Context) {
+    val database: AppDatabase = AppDatabase.get(context)
+    val settingsRepository = SettingsRepository(context)
+    val courseRepository = CourseRepository(database.courseDao())
+    val todoRepository = TodoRepository(database.todoDao())
+
+    val campusCardRepository = CampusCardRepository(context.applicationContext, settingsRepository)
+    val campusCardGateway: CampusCardGateway = campusCardRepository
+    val ledgerGateway: LedgerGateway = UnconfiguredLedgerGateway()
+    val assistantGateway: AssistantGateway = UnconfiguredAssistantGateway()
+    val dshBridgeGateway: DshBridgeGateway = UnconfiguredDshBridgeGateway()
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        appScope.launch {
+            val settings = settingsRepository.settings.first()
+            if (!settings.seeded) {
+                val result = runCatching {
+                    val imported = DatabaseSeeder.seedIfEmpty(database, context.applicationContext)
+                    if (imported != null) {
+                        settingsRepository.setSemester(
+                            name = imported.semesterName,
+                            start = imported.semesterStart,
+                            totalWeeks = imported.totalWeeks,
+                        )
+                    }
+                }
+                if (result.isFailure) {
+                    Log.e(
+                        "HFUTPlus",
+                        "课表初始化失败，保留空数据等待下次重试",
+                        result.exceptionOrNull(),
+                    )
+                    return@launch
+                }
+                settingsRepository.setSeeded()
+            }
+        }
+    }
+
+    fun resetLocalData() {
+        appScope.launch {
+            courseRepository.clearAll()
+            todoRepository.clearAll()
+        }
+    }
+}
