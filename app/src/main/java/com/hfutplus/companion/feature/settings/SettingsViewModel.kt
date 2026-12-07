@@ -104,6 +104,10 @@ class SettingsViewModel(
         viewModelScope.launch { settingsRepository.setAssistantEnabled(false) }
     }
 
+    fun setStudyNotifyEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setStudyNotifyEnabled(enabled) }
+    }
+
     fun setWeatherNotifyEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setWeatherNotifyEnabled(enabled)

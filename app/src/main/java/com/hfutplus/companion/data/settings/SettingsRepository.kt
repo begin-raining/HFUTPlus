@@ -47,6 +47,7 @@ class SettingsRepository(private val context: Context) {
         val assistantSendTodos = booleanPreferencesKey("assistant_send_todos")
         val assistantSendBalance = booleanPreferencesKey("assistant_send_balance")
         val assistantSendWeather = booleanPreferencesKey("assistant_send_weather")
+        val studyNotifyEnabled = booleanPreferencesKey("study_notify_enabled")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -101,6 +102,8 @@ class SettingsRepository(private val context: Context) {
                 ?: defaults.assistantSendBalance,
             assistantSendWeather = preferences[Keys.assistantSendWeather]
                 ?: defaults.assistantSendWeather,
+            studyNotifyEnabled = preferences[Keys.studyNotifyEnabled]
+                ?: defaults.studyNotifyEnabled,
         )
     }
 
@@ -182,6 +185,10 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setStudyNotifyEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.studyNotifyEnabled] = enabled }
+    }
+
     suspend fun setAssistantPrivacy(
         courses: Boolean,
         todos: Boolean,
@@ -223,6 +230,7 @@ class SettingsRepository(private val context: Context) {
             assistantSendTodos = true,
             assistantSendBalance = true,
             assistantSendWeather = true,
+            studyNotifyEnabled = false,
         )
     }
 }

@@ -74,6 +74,7 @@ data class AppSettings(
     val assistantSendTodos: Boolean = true,
     val assistantSendBalance: Boolean = true,
     val assistantSendWeather: Boolean = true,
+    val studyNotifyEnabled: Boolean = false,
 )
 
 data class PeriodTime(

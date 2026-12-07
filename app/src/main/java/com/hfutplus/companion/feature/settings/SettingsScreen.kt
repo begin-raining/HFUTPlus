@@ -1,7 +1,9 @@
 package com.hfutplus.companion.feature.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings as AndroidSettings
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
@@ -72,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -329,6 +333,48 @@ fun SettingsScreen(
                 TextButton(onClick = { showAssistantDialog = true }) {
                     Text("配置模型与发送范围")
                 }
+            }
+        }
+        item {
+            val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(context)
+                .contains(context.packageName)
+            SettingsCard(title = "学习通通知", icon = Icons.Rounded.NotificationsNone) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("把学习通系统通知转成待办", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (listenerEnabled) "通知读取已授权" else "需要系统“通知使用权”",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (listenerEnabled) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.studyNotifyEnabled,
+                        onCheckedChange = { enabled ->
+                            viewModel.setStudyNotifyEnabled(enabled)
+                            if (enabled) {
+                                context.startActivity(
+                                    Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        },
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    },
+                ) { Text("打开通知读取设置") }
+                Text(
+                    "只读取系统通知，不登录学习通、不读取收件箱接口；没有系统推送的消息不会同步。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         item {
