@@ -18,8 +18,11 @@ import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
 import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
 import com.hfutplus.companion.data.settings.SettingsRepository
 import com.hfutplus.companion.data.weather.WeatherRepository
+import com.hfutplus.companion.data.yun.YunAccountStore
 import com.hfutplus.companion.data.yun.YunCredentialStore
+import com.hfutplus.companion.data.yun.YunLogStore
 import com.hfutplus.companion.data.yun.YunRepository
+import com.hfutplus.companion.data.yun.YunRouteStore
 import com.hfutplus.companion.data.yun.YunSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,10 +64,16 @@ class AppContainer(context: Context) {
 
     val yunSettingsRepository = YunSettingsRepository(context.applicationContext)
     val yunCredentialStore = YunCredentialStore(context.applicationContext)
+    val yunAccountStore = YunAccountStore(context.applicationContext)
+    val yunLogStore = YunLogStore(context.applicationContext)
+    val yunRouteStore = YunRouteStore(context.applicationContext)
     val yunRepository = YunRepository(
         context.applicationContext,
         yunSettingsRepository,
+        yunAccountStore,
         yunCredentialStore,
+        yunRouteStore,
+        yunLogStore,
     )
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

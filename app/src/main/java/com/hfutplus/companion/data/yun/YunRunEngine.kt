@@ -15,17 +15,18 @@ import kotlin.random.Random
  */
 class YunRunEngine(
     private val settings: YunSettings,
-    private val credentials: YunCredentials,
+    private val account: YunAccount,
 ) {
     private val api = YunApi(
         host = settings.host,
         loginUrl = settings.loginUrl,
         appEdition = settings.appEdition,
-        token = credentials.token,
-        deviceId = credentials.deviceId,
+        token = account.token,
+        deviceId = account.deviceId,
         deviceName = settings.deviceName,
-        uuid = credentials.uuid,
+        uuid = account.uuid,
         sysEdition = settings.sysEdition,
+        schoolId = settings.schoolId,
     )
 
     suspend fun run(

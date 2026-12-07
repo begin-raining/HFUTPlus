@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.hfutplus.companion.HFUTPlusApplication
+import kotlinx.coroutines.flow.first
 
 class YunRunWorker(
     appContext: Context,
@@ -17,14 +18,15 @@ class YunRunWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? HFUTPlusApplication ?: return Result.success()
         val repository = app.container.yunRepository
-        if (!repository.hasToken()) {
+        if (!repository.hasAccounts()) {
             YunRunNotifier(applicationContext).notifyResult(
                 success = false,
                 message = "定时任务未执行：还没有导入云运动 token",
             )
             return Result.success()
         }
-        val result = repository.runNow { line ->
+        val settings = repository.settings.first()
+        val result = repository.runAll(settings) { line ->
             android.util.Log.i("YunRunWorker", line)
         }
         result.onSuccess {

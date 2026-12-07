@@ -5,11 +5,15 @@
         <exclude domain="sharedpref" path="campus_card_secure.xml" />
         <exclude domain="sharedpref" path="assistant_secure.xml" />
         <exclude domain="sharedpref" path="yun_secure.xml" />
+        <exclude domain="sharedpref" path="yun_accounts_secure.xml" />
+        <exclude domain="sharedpref" path="yun_logs.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="hfutplus_secure.xml" />
         <exclude domain="sharedpref" path="campus_card_secure.xml" />
         <exclude domain="sharedpref" path="assistant_secure.xml" />
         <exclude domain="sharedpref" path="yun_secure.xml" />
+        <exclude domain="sharedpref" path="yun_accounts_secure.xml" />
+        <exclude domain="sharedpref" path="yun_logs.xml" />
     </device-transfer>
 </data-extraction-rules>

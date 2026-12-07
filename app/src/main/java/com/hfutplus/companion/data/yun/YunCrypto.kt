@@ -35,6 +35,7 @@ object YunCrypto {
     private val random = SecureRandom()
     private val base64Encoder = Base64.getEncoder()
     private val base64Decoder = Base64.getDecoder()
+    private val base64MimeDecoder = Base64.getMimeDecoder()
 
     fun md5Sign(
         utc: Long,
@@ -78,7 +79,7 @@ object YunCrypto {
 
     fun sm4DecryptFromBase64(dataB64: String, sm4KeyB64: String): ByteArray {
         val key = base64Decoder.decode(sm4KeyB64)
-        val input = base64Decoder.decode(dataB64)
+        val input = base64MimeDecoder.decode(dataB64)
         val cipher = PaddedBufferedBlockCipher(SM4Engine(), PKCS7Padding())
         cipher.init(false, KeyParameter(key))
         val output = ByteArray(cipher.getOutputSize(input.size))

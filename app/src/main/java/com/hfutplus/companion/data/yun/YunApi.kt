@@ -29,6 +29,7 @@ class YunApi(
     private val deviceName: String,
     private val uuid: String,
     private val sysEdition: String,
+    private val schoolId: String = "100",
     private val publicKey: String = YunCrypto.DEFAULT_PUBLIC_KEY_B64,
     private val md5Key: String = YunCrypto.DEFAULT_MD5_KEY,
 ) {
@@ -36,6 +37,7 @@ class YunApi(
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(35, TimeUnit.SECONDS)
         .build()
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -43,7 +45,7 @@ class YunApi(
     fun login(username: String, password: String): YunSession {
         val body = JSONObject()
             .put("password", password)
-            .put("schoolId", "100")
+            .put("schoolId", schoolId.ifBlank { "100" })
             .put("userName", username)
             .put("type", "1")
             .toString()
@@ -53,7 +55,7 @@ class YunApi(
             tokenOverride = "",
             userAgent = "okhttp/3.12.0",
         )
-        val json = JSONObject(raw)
+        val json = parseJson(raw, "登录")
         if (json.optInt("code", -1) != 200) {
             throw YunApiException(json.optString("msg", "登录失败"))
         }
@@ -70,12 +72,14 @@ class YunApi(
         )
     }
 
-    fun getHomeRunInfo(): JSONObject = JSONObject(
+    fun getHomeRunInfo(): JSONObject = parseJson(
         defaultPost("/run/getHomeRunInfo", "".toByteArray(Charsets.UTF_8)),
+        "getHomeRunInfo",
     )
 
-    fun getStudentInfo(): JSONObject = JSONObject(
+    fun getStudentInfo(): JSONObject = parseJson(
         defaultPost("/login/getStudentInfo", "".toByteArray(Charsets.UTF_8)),
+        "getStudentInfo",
     )
 
     fun startRun(raType: String, raId: String, raRunArea: String): JSONObject {
@@ -84,8 +88,9 @@ class YunApi(
             .put("raType", raType)
             .put("raId", raId)
             .toString()
-        val json = JSONObject(
+        val json = parseJson(
             defaultPost("/run/start", body.toByteArray(Charsets.UTF_8)),
+            "run/start",
         )
         if (json.optInt("code", -1) != 200) {
             throw YunApiException(json.optString("msg", "开始跑步失败"))
@@ -106,12 +111,32 @@ class YunApi(
         )
     }
 
+    /**
+     * 历史明细是 gzip(SM4(JSON))，需要拿解密后的原始 bytes，不能先按 UTF-8
+     * 解码。普通 API 使用 [defaultPost] 即可。
+     */
+    fun postBytes(router: String, data: ByteArray): ByteArray {
+        return performPost(router, data)
+    }
+
     private fun defaultPost(
         router: String,
         data: ByteArray,
         tokenOverride: String? = null,
         userAgent: String = "okhttp/4.9.1",
     ): String {
+        return String(
+            performPost(router, data, tokenOverride, userAgent),
+            Charsets.UTF_8,
+        )
+    }
+
+    private fun performPost(
+        router: String,
+        data: ByteArray,
+        tokenOverride: String? = null,
+        userAgent: String = "okhttp/4.9.1",
+    ): ByteArray {
         val baseHost = host.trim().trimEnd('/')
         if (baseHost.isBlank()) throw YunApiException("学校服务器未配置")
         val utc = System.currentTimeMillis() / 1000L
@@ -148,19 +173,30 @@ class YunApi(
             .build()
 
         client.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
+            val rawBytes = response.body?.bytes() ?: ByteArray(0)
+            val preview = rawBytes.toString(Charsets.UTF_8).trim().take(300)
             if (!response.isSuccessful) {
-                throw YunApiException("HTTP ${response.code}: ${raw.take(200)}")
+                throw YunApiException("HTTP ${response.code}: $preview")
             }
-            return decodeResponse(raw, sm4Key)
+            return decodeResponse(rawBytes, sm4Key)
         }
     }
 
-    private fun decodeResponse(raw: String, sm4Key: String): String {
-        val trimmed = raw.trimStart()
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) return raw
+    private fun decodeResponse(raw: ByteArray, sm4Key: String): ByteArray {
+        val text = raw.toString(Charsets.UTF_8).trim()
+        if (text.startsWith("{") || text.startsWith("[")) return raw
+        if (text.isBlank()) return raw
         return runCatching {
-            String(YunCrypto.sm4DecryptFromBase64(raw, sm4Key), Charsets.UTF_8)
-        }.getOrElse { raw }
+            YunCrypto.sm4DecryptFromBase64(text, sm4Key)
+        }.getOrElse {
+            throw YunApiException("响应解密失败：${text.take(180)}")
+        }
+    }
+
+    private fun parseJson(raw: String, label: String): JSONObject {
+        val text = raw.trim()
+        return runCatching { JSONObject(text) }.getOrElse {
+            throw YunApiException("$label 返回非 JSON：${text.take(300)}")
+        }
     }
 }
