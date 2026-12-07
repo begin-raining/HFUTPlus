@@ -18,6 +18,9 @@ import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
 import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
 import com.hfutplus.companion.data.settings.SettingsRepository
 import com.hfutplus.companion.data.weather.WeatherRepository
+import com.hfutplus.companion.data.yun.YunCredentialStore
+import com.hfutplus.companion.data.yun.YunRepository
+import com.hfutplus.companion.data.yun.YunSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +58,14 @@ class AppContainer(context: Context) {
         weatherRepository,
     )
     val dshBridgeGateway: DshBridgeGateway = UnconfiguredDshBridgeGateway()
+
+    val yunSettingsRepository = YunSettingsRepository(context.applicationContext)
+    val yunCredentialStore = YunCredentialStore(context.applicationContext)
+    val yunRepository = YunRepository(
+        context.applicationContext,
+        yunSettingsRepository,
+        yunCredentialStore,
+    )
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

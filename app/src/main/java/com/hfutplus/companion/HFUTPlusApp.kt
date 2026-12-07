@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
 import com.hfutplus.companion.feature.timetable.TimetableScreen
 import com.hfutplus.companion.feature.todo.TodoScreen
+import com.hfutplus.companion.feature.yun.YunRunScreen
 
 private enum class Dest(
     val route: String,
@@ -41,6 +43,7 @@ private enum class Dest(
     TIMETABLE("timetable", "课表", Icons.Rounded.CalendarMonth),
     AGENDA("agenda", "日程", Icons.Rounded.ViewAgenda),
     TODO("todo", "待做", Icons.Rounded.Checklist),
+    YUN("yun", "跑步", Icons.Rounded.DirectionsRun),
     ASSISTANT("assistant", "管家", Icons.Rounded.AutoAwesome),
     SETTINGS("settings", "我的", Icons.Rounded.Person),
 }
@@ -111,6 +114,9 @@ fun HFUTPlusApp() {
             }
             composable(Dest.TODO.route) {
                 TodoScreen(container = container)
+            }
+            composable(Dest.YUN.route) {
+                YunRunScreen(container = container)
             }
             composable(Dest.ASSISTANT.route) {
                 AssistantScreen(

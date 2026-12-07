@@ -3,4 +3,5 @@
     <exclude domain="sharedpref" path="hfutplus_secure.xml" />
     <exclude domain="sharedpref" path="campus_card_secure.xml" />
     <exclude domain="sharedpref" path="assistant_secure.xml" />
+    <exclude domain="sharedpref" path="yun_secure.xml" />
 </full-backup-content>

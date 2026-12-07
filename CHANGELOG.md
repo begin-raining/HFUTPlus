@@ -2,6 +2,16 @@
 
 格式：SemVer（`MAJOR.MINOR.PATCH`），每个可安装版本对应一个 Git tag 和 `releases/vX.Y.Z/`。
 
+## v0.8.0 — 2026-12-08
+
+- 新增“跑步”Tab：内嵌云运动协议，支持 token 导入、学号密码登录、连接测试。
+- 实现 SM4-ECB / SM2(C1C3C2, 04 前缀) / MD5 sign，默认每次请求随机 SM4 key。
+- 支持快速模式与内置合工大翡翠湖路线回放；路线按 10 点一组上报 `splitPointCheating`。
+- 新增每周定时：选择周几 + 时分，每周可执行多次；AlarmManager 精确闹钟 + WorkManager 执行。
+- token、设备标识、学号密码使用 Android Keystore AES-GCM 加密保存。
+- 新增定时执行结果通知；开机后自动恢复下一次定时。
+- 网络配置仅对 `210.45.246.53` 放行明文 HTTP。
+
 ## v0.7.0 — 2026-12-08
 
 - 学习通通知监听：用户授权通知使用权后，把学习通系统通知转成待办。
