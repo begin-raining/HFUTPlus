@@ -2,6 +2,7 @@ package com.hfutplus.companion.feature.agenda
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,15 +74,30 @@ fun AgendaScreen(
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        AgendaHeader(
-            state = state,
-            onPreviousWeek = { viewModel.shiftWeek(-1) },
-            onNextWeek = { viewModel.shiftWeek(1) },
-            onToday = viewModel::goToday,
-        )
-        WeekStrip(state = state, onSelect = viewModel::selectDate)
-        LazyColumn(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+                    onDragEnd = {
+                        if (total > 100f) viewModel.shiftDay(-1)
+                        else if (total < -100f) viewModel.shiftDay(1)
+                    },
+                )
+            },
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            AgendaHeader(
+                state = state,
+                onPreviousWeek = { viewModel.shiftWeek(-1) },
+                onNextWeek = { viewModel.shiftWeek(1) },
+                onToday = viewModel::goToday,
+            )
+            WeekStrip(state = state, onSelect = viewModel::selectDate)
+            LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = 18.dp,
@@ -144,6 +161,7 @@ fun AgendaScreen(
                 }
             }
         }
+    }
     }
 }
 

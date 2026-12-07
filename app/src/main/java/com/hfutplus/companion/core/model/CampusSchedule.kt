@@ -17,8 +17,8 @@ object CampusSchedule {
         PeriodTime(4, LocalTime.of(10, 55), LocalTime.of(11, 40)),
         PeriodTime(5, LocalTime.of(14, 0), LocalTime.of(14, 45)),
         PeriodTime(6, LocalTime.of(14, 55), LocalTime.of(15, 40)),
-        PeriodTime(7, LocalTime.of(16, 0), LocalTime.of(16, 45)),
-        PeriodTime(8, LocalTime.of(16, 55), LocalTime.of(17, 40)),
+        PeriodTime(7, LocalTime.of(15, 50), LocalTime.of(16, 35)),
+        PeriodTime(8, LocalTime.of(16, 45), LocalTime.of(17, 30)),
         PeriodTime(9, LocalTime.of(19, 0), LocalTime.of(19, 45)),
         PeriodTime(10, LocalTime.of(19, 55), LocalTime.of(20, 40)),
         PeriodTime(11, LocalTime.of(20, 50), LocalTime.of(21, 35)),
@@ -26,4 +26,10 @@ object CampusSchedule {
     )
 
     fun forPeriod(index: Int): PeriodTime? = periods.firstOrNull { it.index == index }
+
+    fun timeLabel(startPeriod: Int, endPeriod: Int): String? {
+        val start = forPeriod(startPeriod)?.start ?: return null
+        val end = forPeriod(endPeriod)?.end ?: return null
+        return "$start-$end"
+    }
 }

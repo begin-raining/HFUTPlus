@@ -2,6 +2,7 @@ package com.hfutplus.companion.feature.timetable
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +63,7 @@ import com.hfutplus.companion.AppContainer
 import com.hfutplus.companion.core.design.CourseColors
 import com.hfutplus.companion.core.design.courseColors
 import com.hfutplus.companion.core.design.headerBrush
+import com.hfutplus.companion.core.model.CampusSchedule
 import com.hfutplus.companion.core.model.CourseSession
 import com.hfutplus.companion.core.model.WeatherSnapshot
 import com.hfutplus.companion.core.util.TimeUtils
@@ -84,21 +87,37 @@ fun TimetableScreen(
         container.weatherRepository.refresh()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TimetableHeader(
-            state = state,
-            onPrevious = { viewModel.shiftWeek(-1) },
-            onNext = { viewModel.shiftWeek(1) },
-            onThisWeek = viewModel::goToCurrentWeek,
-            onOpenSettings = onOpenSettings,
-        )
-        weather?.let { WeatherStrip(it) }
-        WeekdayHeader(state)
-        TimetableGrid(
-            state = state,
-            onSelect = { selectedSession = it },
-            modifier = Modifier.weight(1f),
-        )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+                    onDragEnd = {
+                        if (total > 100f) viewModel.shiftWeek(-1)
+                        else if (total < -100f) viewModel.shiftWeek(1)
+                    },
+                )
+            },
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TimetableHeader(
+                state = state,
+                onPrevious = { viewModel.shiftWeek(-1) },
+                onNext = { viewModel.shiftWeek(1) },
+                onThisWeek = viewModel::goToCurrentWeek,
+                onOpenSettings = onOpenSettings,
+            )
+            weather?.let { WeatherStrip(it) }
+            WeekdayHeader(state)
+            TimetableGrid(
+                state = state,
+                onSelect = { selectedSession = it },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 
     selectedSession?.let { session ->
@@ -304,7 +323,7 @@ private fun TimetableGrid(
     onSelect: (CourseSession) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val periodWidth = 28.dp
+    val periodWidth = 38.dp
     val cellHeight = 54.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -362,12 +381,21 @@ private fun TimetableGrid(
                                 .height(cellHeight),
                             contentAlignment = Alignment.TopCenter,
                         ) {
-                            Text(
-                                text = period.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 5.dp),
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = period.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                                CampusSchedule.forPeriod(period)?.let { time ->
+                                    Text(
+                                        text = time.start.toString(),
+                                        fontSize = 6.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -437,6 +465,18 @@ private fun CourseBlock(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.weight(1f))
+            if (blockHeight >= 70.dp) {
+                CampusSchedule.forPeriod(session.startPeriod)?.let { time ->
+                    Text(
+                        text = time.start.toString(),
+                        fontSize = 7.sp,
+                        lineHeight = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        color = colors.content.copy(alpha = 0.85f),
+                    )
+                }
+            }
             if (blockHeight >= 70.dp && session.room.isNotBlank()) {
                 Text(
                     text = session.room,
@@ -483,7 +523,16 @@ private fun SessionDetailSheet(
                 )
             }
             Spacer(Modifier.height(18.dp))
-            DetailRow(Icons.Rounded.Schedule, "时间", session.periodLabel)
+            DetailRow(
+                Icons.Rounded.Schedule,
+                "时间",
+                buildString {
+                    append(session.periodLabel)
+                    CampusSchedule.timeLabel(session.startPeriod, session.endPeriod)?.let {
+                        append(" · ").append(it)
+                    }
+                },
+            )
             DetailRow(
                 Icons.Rounded.LocationOn,
                 "地点",
