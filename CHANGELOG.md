@@ -2,6 +2,11 @@
 
 格式：SemVer（`MAJOR.MINOR.PATCH`），每个可安装版本对应一个 Git tag 和 `releases/vX.Y.Z/`。
 
+## v0.9.1 — 2026-12-08
+
+- 完善网络错误提示：`No route to host` / `EHOSTUNREACH` / `Failed to connect` 统一提示连接校园网或学校 VPN。
+- 保持 v0.9.0 的多账号、验证全部、学校连通性、运行日志、历史抓取路线和路线库功能。
+
 ## v0.9.0 — 2026-12-08
 
 - 云运动支持多账号：账号列表、当前账号切换、单账号验证、全部 Token 验证。

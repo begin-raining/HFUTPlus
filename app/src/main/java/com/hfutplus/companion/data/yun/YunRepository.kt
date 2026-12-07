@@ -193,7 +193,9 @@ class YunRepository(
                 val friendly = if (
                     raw.contains("Failed to connect", ignoreCase = true) ||
                     raw.contains("timeout", ignoreCase = true) ||
-                    raw.contains("ConnectException", ignoreCase = true)
+                    raw.contains("ConnectException", ignoreCase = true) ||
+                    raw.contains("No route to host", ignoreCase = true) ||
+                    raw.contains("EHOSTUNREACH", ignoreCase = true)
                 ) {
                     "无法连接学校服务器，请连接校园网/学校 VPN 后重试（$raw）"
                 } else {
