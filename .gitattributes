@@ -1,0 +1,8 @@
+# Gradle Wrapper / shell 脚本必须是 LF，否则 Windows 下 core.autocrlf 会把 gradlew
+# 检出成 CRLF，在 Git Bash、Linux、macOS 上运行时报 "bad interpreter"。
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Windows 批处理保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
