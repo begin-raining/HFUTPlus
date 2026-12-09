@@ -40,9 +40,10 @@
 ## 版本与回退
 
 - 当前源码版本：`v0.9.1`
-- 历史可安装 APK：`releases/v0.1.0/`、`v0.2.0/`、`v0.3.0/`、`v0.4.0/`、`v0.5.0/`、`v0.5.1/`、`v0.6.0/`、`v0.6.1/`、`v0.7.0/`、`v0.8.0/`、`v0.9.0/`、`v0.9.1/`（APK 不进 Git，本机留存）
-- 回退源码：`git checkout v0.1.0`
-- 回退 App：`adb install -r releases\v0.1.0\app-debug.apk`
+- **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
+- 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
+- 回退源码：`git checkout v0.9.0`
+- 回退 App：从对应 Release 下载 `app-debug.apk` 后 `adb install -r app-debug.apk`
 - 详细规范：[docs/09-versioning.md](docs/09-versioning.md)
 
 ## 快速开始
