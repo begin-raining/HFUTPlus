@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hfutplus.companion.core.model.AppSettings
+import com.hfutplus.companion.core.model.ThemeAccent
 import com.hfutplus.companion.core.model.ThemeMode
 import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.data.assistant.AssistantKeyStore
@@ -167,6 +168,10 @@ class SettingsViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setThemeAccent(accent: ThemeAccent) {
+        viewModelScope.launch { settingsRepository.setThemeAccent(accent) }
     }
 
     fun clearAllData(onDone: () -> Unit = {}) {

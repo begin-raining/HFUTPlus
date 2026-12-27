@@ -2,20 +2,26 @@ package com.hfutplus.companion.core.design
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hfutplus.companion.core.model.ThemeAccent
 
 val Orange = Color(0xFFFF9F0A)
 val OrangeSoft = Color(0xFFFFF2DC)
@@ -31,46 +37,117 @@ val Cream = Color(0xFFF4F6FB)
 val Ink = Color(0xFF172443)
 val MutedInk = Color(0xFF536580)
 
-private val LightColors = lightColorScheme(
-    primary = Blue,
-    onPrimary = Color.White,
-    primaryContainer = BlueSoft,
-    onPrimaryContainer = Color(0xFF10205A),
-    secondary = Green,
-    onSecondary = Color.White,
-    secondaryContainer = GreenSoft,
-    onSecondaryContainer = Color(0xFF0B3D18),
-    tertiary = Orange,
-    onTertiary = Color.White,
-    tertiaryContainer = OrangeSoft,
-    onTertiaryContainer = Color(0xFF4A2414),
-    background = Cream,
-    onBackground = Ink,
-    surface = Color.White,
-    onSurface = Ink,
-    surfaceVariant = Color(0xFFEDF1F8),
-    onSurfaceVariant = MutedInk,
-    outline = Color(0xFFE7ECF4),
-    outlineVariant = Color(0xFFE7ECF4),
-    error = Color(0xFFFF3B30),
+/**
+ * 一套主题色的完整色阶：主色、深色模式前景、封面渐变起止色与浅色纸张背景。
+ * 这些值来自 HFUTBox 参考配色方案；HFUTPlus 只复用配色事实，用 Compose
+ * 的 ColorScheme 重新组织，不共享任何 CSS/JS 实现。
+ */
+data class ThemePalette(
+    val solid: Color,
+    val night: Color,
+    val start: Color,
+    val end: Color,
+    val paper: Color,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF91B4FF),
-    onPrimary = Color(0xFF0B1D4A),
-    primaryContainer = Color(0xFF24355C),
-    onPrimaryContainer = Color(0xFFDDE7FF),
-    secondary = Color(0xFF30D158),
-    onSecondary = Color(0xFF063D16),
-    tertiary = Color(0xFFFFB340),
-    onTertiary = Color(0xFF4A2414),
-    background = Color(0xFF101521),
-    onBackground = Color(0xFFF3F6FF),
-    surface = Color(0xFF1B2232),
-    onSurface = Color(0xFFF3F6FF),
-    surfaceVariant = Color(0xFF252E41),
-    onSurfaceVariant = Color(0xFFA3AFC7),
-)
+val ThemeAccent.palette: ThemePalette
+    get() = when (this) {
+        ThemeAccent.SKY -> ThemePalette(
+            solid = Color(0xFF225BCC),
+            night = Color(0xFF97BAFF),
+            start = Color(0xFF2246B3),
+            end = Color(0xFF398BF5),
+            paper = Color(0xFFF2F6FC),
+        )
+        ThemeAccent.JADE -> ThemePalette(
+            solid = Color(0xFF08735F),
+            night = Color(0xFF65DCCA),
+            start = Color(0xFF075950),
+            end = Color(0xFF159885),
+            paper = Color(0xFFEFF7F5),
+        )
+        ThemeAccent.OCEAN -> ThemePalette(
+            solid = Color(0xFF02678D),
+            night = Color(0xFF78D9FF),
+            start = Color(0xFF0C496D),
+            end = Color(0xFF0C9CB1),
+            paper = Color(0xFFEFF6FA),
+        )
+        ThemeAccent.IRIS -> ThemePalette(
+            solid = Color(0xFF6944C4),
+            night = Color(0xFFC6AAFF),
+            start = Color(0xFF4E319F),
+            end = Color(0xFF9371ED),
+            paper = Color(0xFFF6F3FC),
+        )
+        ThemeAccent.ROSE -> ThemePalette(
+            solid = Color(0xFFB03465),
+            night = Color(0xFFFF9DC1),
+            start = Color(0xFF8F255E),
+            end = Color(0xFFE56789),
+            paper = Color(0xFFFCF3F6),
+        )
+        ThemeAccent.SUNSET -> ThemePalette(
+            solid = Color(0xFFAB4415),
+            night = Color(0xFFFFB486),
+            start = Color(0xFF99351E),
+            end = Color(0xFFED8742),
+            paper = Color(0xFFFCF5EF),
+        )
+    }
+
+val LocalThemePalette = staticCompositionLocalOf { ThemeAccent.SKY.palette }
+
+private fun lightColors(accent: ThemeAccent): ColorScheme {
+    val palette = accent.palette
+    return lightColorScheme(
+        primary = palette.solid,
+        onPrimary = Color.White,
+        primaryContainer = lerp(Color.White, palette.solid, 0.11f),
+        onPrimaryContainer = palette.start,
+        secondary = Green,
+        onSecondary = Color.White,
+        secondaryContainer = GreenSoft,
+        onSecondaryContainer = Color(0xFF0B3D18),
+        tertiary = Orange,
+        onTertiary = Color.White,
+        tertiaryContainer = OrangeSoft,
+        onTertiaryContainer = Color(0xFF4A2414),
+        background = palette.paper,
+        onBackground = Ink,
+        surface = Color.White,
+        onSurface = Ink,
+        surfaceVariant = lerp(Color.White, palette.solid, 0.08f),
+        onSurfaceVariant = MutedInk,
+        outline = Color(0xFFE7ECF4),
+        outlineVariant = Color(0xFFE7ECF4),
+        error = Color(0xFFFF3B30),
+    )
+}
+
+private fun darkColors(accent: ThemeAccent): ColorScheme {
+    val palette = accent.palette
+    val background = Color(0xFF101622)
+    val surface = lerp(Color(0xFF1B2431), palette.start, 0.06f)
+    return darkColorScheme(
+        primary = palette.night,
+        onPrimary = lerp(palette.start, Color.Black, 0.55f),
+        primaryContainer = lerp(surface, palette.night, 0.18f),
+        onPrimaryContainer = palette.night,
+        secondary = Color(0xFF30D158),
+        onSecondary = Color(0xFF063D16),
+        tertiary = Color(0xFFFFB340),
+        onTertiary = Color(0xFF4A2414),
+        background = background,
+        onBackground = Color(0xFFF3F6FF),
+        surface = surface,
+        onSurface = Color(0xFFF3F6FF),
+        surfaceVariant = lerp(surface, palette.night, 0.10f),
+        onSurfaceVariant = Color(0xFFA3AFC7),
+        outline = Color(0xFF313B50),
+        outlineVariant = Color(0xFF313B50),
+    )
+}
 
 private val AppTypography = Typography(
     displaySmall = TextStyle(
@@ -143,28 +220,38 @@ private val AppShapes = Shapes(
 @Composable
 fun HFUTPlusTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    accent: ThemeAccent = ThemeAccent.SKY,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content,
-    )
+    val palette = accent.palette
+    val colorScheme = remember(darkTheme, accent) {
+        if (darkTheme) darkColors(accent) else lightColors(accent)
+    }
+    CompositionLocalProvider(LocalThemePalette provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content,
+        )
+    }
 }
 
 /**
- * 顶部渐变的“纸张感”背景。浅色模式保留小程序的暖橙，深色模式使用
- * 深棕到背景色，避免出现“浅色渐变 + 浅色文字”的低对比度 bug。
+ * 顶部渐变的“纸张感”背景。浅色使用主题色与纸张背景的柔和混合，深色用
+ * 同色系夜间主色压暗；页面布局不变，只让顶栏跟随主题色。
  */
 @Composable
 fun headerBrush(): Brush {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return Brush.verticalGradient(
-        if (isDark) {
-            listOf(Color(0xFF1A2233), MaterialTheme.colorScheme.background)
-        } else {
-            listOf(OrangeSoft, Cream)
-        },
-    )
+    val background = MaterialTheme.colorScheme.background
+    val isDark = background.luminance() < 0.5f
+    val top = lerp(background, MaterialTheme.colorScheme.primary, if (isDark) 0.09f else 0.10f)
+    return Brush.verticalGradient(listOf(top, background))
+}
+
+/** “我的”页机构封面的渐变，使用每套配色自己的起止色。 */
+@Composable
+fun accentBannerBrush(): Brush {
+    val palette = LocalThemePalette.current
+    return Brush.linearGradient(listOf(palette.start, palette.end))
 }

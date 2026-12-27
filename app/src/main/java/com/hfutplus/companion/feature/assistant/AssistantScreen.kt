@@ -53,8 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hfutplus.companion.AppContainer
 import com.hfutplus.companion.core.model.AssistantAction
-import com.hfutplus.companion.core.design.Orange
-import com.hfutplus.companion.core.design.OrangeSoft
 import com.hfutplus.companion.core.design.headerBrush
 
 @Composable
@@ -115,7 +113,7 @@ fun AssistantScreen(
                         Icon(
                             Icons.Rounded.AutoAwesome,
                             contentDescription = null,
-                            tint = Orange,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(6.dp))
@@ -189,7 +187,11 @@ fun AssistantScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Text("查看", style = MaterialTheme.typography.labelSmall, color = Orange)
+                Text(
+                    "查看",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
 
@@ -254,9 +256,13 @@ fun AssistantScreen(
                     enabled = input.isNotBlank() && !state.isLoading,
                     modifier = Modifier
                         .size(46.dp)
-                        .background(OrangeSoft, CircleShape),
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 ) {
-                    Icon(Icons.Rounded.Send, contentDescription = "发送", tint = Orange)
+                    Icon(
+                        Icons.Rounded.Send,
+                        contentDescription = "发送",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
         }

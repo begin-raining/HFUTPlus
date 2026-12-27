@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -73,11 +76,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -89,16 +94,17 @@ import com.hfutplus.companion.AppContainer
 import com.hfutplus.companion.BuildConfig
 import com.hfutplus.companion.data.campuscard.AlipayCampusCard
 import com.hfutplus.companion.data.campuscard.CampusCardSyncState
-import com.hfutplus.companion.core.design.Cream
-import com.hfutplus.companion.core.design.Orange
-import com.hfutplus.companion.core.design.OrangeSoft
+import com.hfutplus.companion.core.design.accentBannerBrush
+import com.hfutplus.companion.core.design.palette
 import com.hfutplus.companion.core.model.AppSettings
 import com.hfutplus.companion.core.model.CampusUtilityState
+import com.hfutplus.companion.core.model.ThemeAccent
 import com.hfutplus.companion.core.model.ThemeMode
 import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.core.model.UtilityReading
 import com.hfutplus.companion.core.model.WeatherSnapshot
 import com.hfutplus.companion.core.util.TimeUtils
+import com.hfutplus.companion.widget.WidgetUpdateScheduler
 import java.time.LocalDate
 import java.util.Locale
 
@@ -140,6 +146,9 @@ fun SettingsScreen(
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(Unit) {
         container.weatherRepository.refresh()
+    }
+    LaunchedEffect(settings.themeAccent, settings.themeMode) {
+        WidgetUpdateScheduler.updateNow(context)
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -191,6 +200,30 @@ fun SettingsScreen(
                 }
                 Text(
                     text = "默认浅色，贴近 HFUT+ 小程序的观感；也可以跟随系统或固定深色。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "主题色",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = settings.themeAccent.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                ThemeAccentSwatches(
+                    selected = settings.themeAccent,
+                    onSelect = viewModel::setThemeAccent,
+                )
+                Text(
+                    text = "主题色会同步主色、顶部渐变与背景；课程卡颜色不变。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
@@ -877,16 +910,80 @@ private fun UtilityThresholdDialog(
 }
 
 @Composable
+private fun ThemeAccentSwatches(
+    selected: ThemeAccent,
+    onSelect: (ThemeAccent) -> Unit,
+) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        ThemeAccent.entries.forEach { accent ->
+            val palette = accent.palette
+            val isSelected = accent == selected
+            Column(
+                modifier = Modifier
+                    .width(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .selectable(
+                        selected = isSelected,
+                        onClick = { onSelect(accent) },
+                        role = Role.RadioButton,
+                    )
+                    .padding(vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isSelected) {
+                                if (dark) palette.night else palette.solid
+                            } else {
+                                Color.Transparent
+                            },
+                        )
+                        .padding(3.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(palette.start, palette.end))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = accent.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProfileCard(settings: AppSettings) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Orange, Color(0xFFF2A15F)),
-                ),
-            )
+            .background(accentBannerBrush())
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

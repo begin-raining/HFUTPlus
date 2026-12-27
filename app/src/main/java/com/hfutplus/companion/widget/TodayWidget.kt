@@ -2,7 +2,9 @@ package com.hfutplus.companion.widget
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
@@ -31,15 +33,14 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.hfutplus.companion.HFUTPlusApplication
 import com.hfutplus.companion.MainActivity
+import com.hfutplus.companion.core.design.palette
 import com.hfutplus.companion.core.model.CampusSchedule
+import com.hfutplus.companion.core.model.ThemeAccent
+import com.hfutplus.companion.core.model.ThemeMode
 import com.hfutplus.companion.core.util.TimeUtils
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-
-private val ink = ColorProvider(androidx.compose.ui.graphics.Color(0xFF2C2A26))
-private val muted = ColorProvider(androidx.compose.ui.graphics.Color(0xFF7A756B))
-private val orange = ColorProvider(androidx.compose.ui.graphics.Color(0xFFE9824F))
 
 data class WidgetSnapshot(
     val dateLabel: String,
@@ -47,6 +48,8 @@ data class WidgetSnapshot(
     val todoCount: Int,
     val overdueCount: Int,
     val lowBalance: Boolean,
+    val accent: ThemeAccent,
+    val dark: Boolean,
 )
 
 data class WidgetSession(
@@ -93,6 +96,13 @@ class TodayWidget : GlanceAppWidget() {
                 }
         }
         val openTodos = todos.filterNot { it.isDone }
+        val systemDark = (context.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = when (settings.themeMode) {
+            ThemeMode.SYSTEM -> systemDark
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
         return WidgetSnapshot(
             dateLabel = "${today.monthValue}月${today.dayOfMonth}日 ${
                 TimeUtils.weekdayLabels[today.dayOfWeek.value - 1]
@@ -102,16 +112,24 @@ class TodayWidget : GlanceAppWidget() {
             overdueCount = openTodos.count { it.dueDate != null && it.dueDate < today },
             lowBalance = settings.campusCardBalance != null &&
                 settings.campusCardBalance < settings.campusCardThreshold,
+            accent = settings.themeAccent,
+            dark = dark,
         )
     }
 }
 
 @Composable
 private fun WidgetContent(snapshot: WidgetSnapshot, context: Context) {
+    val palette = snapshot.accent.palette
+    val ink = ColorProvider(if (snapshot.dark) Color(0xFFF3F6FF) else Color(0xFF2C2A26))
+    val muted = ColorProvider(if (snapshot.dark) Color(0xFFA3AFC7) else Color(0xFF7A756B))
+    val accent = ColorProvider(if (snapshot.dark) palette.night else palette.solid)
+    val danger = ColorProvider(if (snapshot.dark) Color(0xFFFFB4AB) else Color(0xFFB3261E))
+    val background = ColorProvider(if (snapshot.dark) Color(0xFF101622) else palette.paper)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ColorProvider(androidx.compose.ui.graphics.Color(0xFFFFFDF8)))
+            .background(background)
             .padding(12.dp)
             .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
     ) {
@@ -121,7 +139,7 @@ private fun WidgetContent(snapshot: WidgetSnapshot, context: Context) {
         ) {
             Text(
                 text = "HFUT+",
-                style = TextStyle(color = orange, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold),
             )
             Spacer(GlanceModifier.width(8.dp))
             Text(
@@ -143,7 +161,7 @@ private fun WidgetContent(snapshot: WidgetSnapshot, context: Context) {
             ) {
                 Text(
                     text = session.time,
-                    style = TextStyle(color = orange, fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = accent, fontSize = 10.sp, fontWeight = FontWeight.Medium),
                     modifier = GlanceModifier.width(68.dp),
                     maxLines = 1,
                 )
@@ -163,11 +181,7 @@ private fun WidgetContent(snapshot: WidgetSnapshot, context: Context) {
         Text(
             text = summary,
             style = TextStyle(
-                color = if (snapshot.lowBalance || snapshot.overdueCount > 0) {
-                    ColorProvider(androidx.compose.ui.graphics.Color(0xFFB3261E))
-                } else {
-                    muted
-                },
+                color = if (snapshot.lowBalance || snapshot.overdueCount > 0) danger else muted,
                 fontSize = 10.sp,
             ),
             maxLines = 1,

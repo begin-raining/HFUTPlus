@@ -15,6 +15,19 @@ enum class ThemeMode(val label: String) {
     DARK("深色"),
 }
 
+/**
+ * 可切换的界面主色。色值集中放在 design/Theme.kt，设置里只保存枚举名，
+ * 避免业务模型依赖 Compose 的 Color。
+ */
+enum class ThemeAccent(val label: String) {
+    SKY("晴空"),
+    JADE("翡翠湖"),
+    OCEAN("深海"),
+    IRIS("鸢尾"),
+    ROSE("海棠"),
+    SUNSET("落日"),
+}
+
 data class Course(
     val id: Long,
     val name: String,
@@ -57,6 +70,7 @@ data class AppSettings(
     val assistantEnabled: Boolean,
     val seeded: Boolean,
     val themeMode: ThemeMode,
+    val themeAccent: ThemeAccent = ThemeAccent.SKY,
     val campusNotifyEnabled: Boolean = false,
     val lastLowBalanceNotifiedEpochDay: Long? = null,
     val lastElectricityNotifiedEpochDay: Long? = null,

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hfutplus.companion.core.model.AppSettings
+import com.hfutplus.companion.core.model.ThemeAccent
 import com.hfutplus.companion.core.model.ThemeMode
 import com.hfutplus.companion.core.util.TimeUtils
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,7 @@ class SettingsRepository(private val context: Context) {
         val assistantEnabled = booleanPreferencesKey("assistant_enabled")
         val seeded = booleanPreferencesKey("seeded")
         val themeMode = stringPreferencesKey("theme_mode")
+        val themeAccent = stringPreferencesKey("theme_accent")
         val campusNotifyEnabled = booleanPreferencesKey("campus_notify_enabled")
         val lastLowBalanceNotified = longPreferencesKey("last_low_balance_notified")
         val lastElectricityNotified = longPreferencesKey("last_electricity_notified")
@@ -79,6 +81,9 @@ class SettingsRepository(private val context: Context) {
             themeMode = preferences[Keys.themeMode]
                 ?.let { value -> ThemeMode.entries.firstOrNull { it.name == value } }
                 ?: defaults.themeMode,
+            themeAccent = preferences[Keys.themeAccent]
+                ?.let { value -> ThemeAccent.entries.firstOrNull { it.name == value } }
+                ?: defaults.themeAccent,
             campusNotifyEnabled = preferences[Keys.campusNotifyEnabled]
                 ?: defaults.campusNotifyEnabled,
             lastLowBalanceNotifiedEpochDay = preferences[Keys.lastLowBalanceNotified],
@@ -148,6 +153,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[Keys.themeMode] = mode.name }
+    }
+
+    suspend fun setThemeAccent(accent: ThemeAccent) {
+        context.settingsDataStore.edit { it[Keys.themeAccent] = accent.name }
     }
 
     suspend fun setCampusNotifyEnabled(enabled: Boolean) {
@@ -254,6 +263,7 @@ class SettingsRepository(private val context: Context) {
             assistantEnabled = false,
             seeded = false,
             themeMode = ThemeMode.LIGHT,
+            themeAccent = ThemeAccent.SKY,
             campusNotifyEnabled = false,
             lastLowBalanceNotifiedEpochDay = null,
             lastElectricityNotifiedEpochDay = null,

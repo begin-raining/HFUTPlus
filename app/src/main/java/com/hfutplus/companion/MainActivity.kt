@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightStatusBars = !darkTheme
                 controller.isAppearanceLightNavigationBars = !darkTheme
             }
-            HFUTPlusTheme(darkTheme = darkTheme) {
+            HFUTPlusTheme(darkTheme = darkTheme, accent = settings.themeAccent) {
                 HFUTPlusApp()
             }
         }
