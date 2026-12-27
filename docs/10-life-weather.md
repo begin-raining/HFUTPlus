@@ -16,35 +16,41 @@
 
 ## 电费
 
-入口：`/charge/feeitem/toAppitem?feeitemid=1`
+入口：`/charge/feeitem/toAppitem?feeitemid=408`
 
-- 配置：`GET /charge/feeitem/singleFeeitem?feeitemid=1`
-  - `sceneinfo` 形如 `campus:1sh#...;building:226#...;room:8169#...`
+- 配置：`GET /charge/feeitem/singleFeeitem?feeitemid=408`
   - `feeitemImplBean.value` 里的 `electricwarn` 是学校配置的低电量阈值（当前 10 度）
+  - 新接口的 `sceneinfo` 为空，校区/楼栋/房间改由设置页绑定（默认 `1sh/226/8169`）
 - 查询：`POST /charge/feeitem/getThirdData`
-  - form：`feeitemid=1&type=IEC&level=3&campus=...&building=...&room=...`
+  - form：`feeitemid=408&type=IEC&level=3&campus=...&building=...&room=...`
   - 返回 `map.surplusCharge`，单位度。
 - 鉴权：`Authorization: Basic Y2hhcmdlOmNoYXJnZV9zZWNyZXQ=` + `synjones-auth`。
 
 当前绑定：合肥校区 · 翡翠湖8号楼北楼照明。默认阈值 10 度，可在设置页修改；首次读取时仍以学校 `electricwarn` 作为默认值。
 
-## 水控
+## 浴室热水 / 洗衣机
 
-入口：`/charge/feeitem/toAppitem?feeitemid=222`
-
-- 配置：`GET /charge/feeitem/singleFeeitem?feeitemid=222`
-  - `sceneinfo` 里的 `telPhone` 用于查询
+- 浴室：`feeitemid=448`（合肥）/`445`（宣城）
+- 洗衣机：`feeitemid=416`
 - 查询：`POST /charge/feeitem/getThirdData`
-  - form：`feeitemid=222&type=IEC&level=1&telPhone=...`
-  - `map.data.accountMoney` 单位是 0.001 元，`1840` = 1.84 元。
-- 默认阈值 5 元，可在设置页修改。
+  - form：`feeitemid=448&type=IEC&level=0&telPhone=...`
+  - `map.data.accountMoney + accountGivenMoney` 单位 0.001 元；洗衣机用 `map.data.balance`。
+- 默认阈值 5 元，可在设置页修改；手机号在设置页填写。
 
 ## 充值深链
 
-“去充值”打开 App 内 WebView：
+主路径：App 内“校园卡支付”调用 `blade-pay/pay`：
 
-`http://121.251.19.62/charge/feeitem/toAppitem?feeitemid=1`（电费）
-`http://121.251.19.62/charge/feeitem/toAppitem?feeitemid=222`（水控）
+- 请求必须以学校 H5 客户端签名（`APP_ID=56321`、`TIMESTAMP`、`SIGN_TYPE=SHA256`、`NONCE`，SHA-256 后附 `SIGN`）。
+- step1 下单；step2 取 `passwordMap`；step3 提交支付密码每位在乱序表中的下标。
+- 支付密码只在本次内存中使用，不保存。
+- 支付结果不明时显示订单号，不自动重试。
+
+兜底：App 内 WebView：
+
+`http://121.251.19.62/charge/feeitem/toAppitem?feeitemid=408`（电费）
+`http://121.251.19.62/charge/feeitem/toAppitem?feeitemid=448`（浴室）
+`http://121.251.19.62/charge/feeitem/toAppitem?feeitemid=416`（洗衣机，旧版）
 
 请求带：
 

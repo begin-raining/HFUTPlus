@@ -122,7 +122,11 @@ class CampusCardNotifier(private val context: Context) {
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
             .build()
-        val id = if (kind == UtilityKind.ELECTRICITY) ELECTRICITY_NOTIFICATION_ID else WATER_NOTIFICATION_ID
+        val id = when (kind) {
+            UtilityKind.ELECTRICITY -> ELECTRICITY_NOTIFICATION_ID
+            UtilityKind.WATER -> WATER_NOTIFICATION_ID
+            UtilityKind.WASHER -> WASHER_NOTIFICATION_ID
+        }
         NotificationManagerCompat.from(context).notify(id, notification)
         return true
     }
@@ -133,5 +137,6 @@ class CampusCardNotifier(private val context: Context) {
         const val NOTIFICATION_ID = 4101
         const val ELECTRICITY_NOTIFICATION_ID = 4102
         const val WATER_NOTIFICATION_ID = 4103
+        const val WASHER_NOTIFICATION_ID = 4104
     }
 }

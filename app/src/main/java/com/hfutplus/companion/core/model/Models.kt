@@ -61,10 +61,17 @@ data class AppSettings(
     val lastLowBalanceNotifiedEpochDay: Long? = null,
     val lastElectricityNotifiedEpochDay: Long? = null,
     val lastWaterNotifiedEpochDay: Long? = null,
+    val lastWasherNotifiedEpochDay: Long? = null,
     val weatherNotifyEnabled: Boolean = true,
     val lastRainNotifiedEpochDay: Long? = null,
     val electricityThreshold: Double = 10.0,
     val waterThreshold: Double = 5.0,
+    val washerThreshold: Double = 5.0,
+    val utilityPhone: String = "",
+    val elecCampus: String = "1sh",
+    val elecBuilding: String = "226",
+    val elecRoom: String = "8169",
+    val elecLabel: String = "翡翠湖8号楼北楼照明",
     val assistantBaseUrl: String = "https://api.deepseek.com",
     val assistantModel: String = "deepseek-chat",
     val assistantFallbackBaseUrl: String = "https://api.xiaomimimo.com/v1",
@@ -110,6 +117,7 @@ data class CampusBill(
 enum class UtilityKind(val label: String, val unit: String) {
     ELECTRICITY("电费", "度"),
     WATER("水控", "元"),
+    WASHER("洗衣机", "元"),
 }
 
 data class UtilityReading(
@@ -118,6 +126,7 @@ data class UtilityReading(
     val balance: Double,
     val threshold: Double,
     val updatedAt: Long,
+    val rawData: String? = null,
 ) {
     val unit: String get() = kind.unit
     val isLow: Boolean get() = balance <= threshold
@@ -126,6 +135,7 @@ data class UtilityReading(
 data class CampusUtilityState(
     val electricity: UtilityReading? = null,
     val water: UtilityReading? = null,
+    val washer: UtilityReading? = null,
     val isSyncing: Boolean = false,
     val error: String? = null,
 )

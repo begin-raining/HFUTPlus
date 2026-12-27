@@ -106,6 +106,7 @@ fun SettingsScreen(
     container: AppContainer,
     onOpenBills: () -> Unit,
     onOpenRecharge: (Int) -> Unit,
+    onOpenUtilityRecharge: (UtilityKind) -> Unit,
 ) {
     val viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -131,6 +132,7 @@ fun SettingsScreen(
     var showClearDialog by remember { mutableStateOf(false) }
     var showAlipayGuide by remember { mutableStateOf(false) }
     var showAssistantDialog by remember { mutableStateOf(false) }
+    var showUtilitySettings by remember { mutableStateOf(false) }
     var editingUtility by remember { mutableStateOf<UtilityKind?>(null) }
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(Unit) {
@@ -244,8 +246,9 @@ fun SettingsScreen(
             UtilitySection(
                 state = utilityState,
                 onRefresh = viewModel::refreshUtilities,
-                onRecharge = onOpenRecharge,
+                onRecharge = onOpenUtilityRecharge,
                 onEditThreshold = { editingUtility = it },
+                onEditSettings = { showUtilitySettings = true },
             )
         }
         item {
@@ -532,6 +535,8 @@ fun SettingsScreen(
                 ?: settings.electricityThreshold
             UtilityKind.WATER -> utilityState.water?.threshold
                 ?: settings.waterThreshold
+            UtilityKind.WASHER -> utilityState.washer?.threshold
+                ?: settings.washerThreshold
         }
         UtilityThresholdDialog(
             kind = kind,
@@ -540,6 +545,18 @@ fun SettingsScreen(
             onSave = { value ->
                 viewModel.setUtilityThreshold(kind, value)
                 editingUtility = null
+            },
+        )
+    }
+
+    if (showUtilitySettings) {
+        UtilitySettingsDialog(
+            settings = settings,
+            onDismiss = { showUtilitySettings = false },
+            onSave = { phone, campus, building, room, label ->
+                viewModel.setUtilityPhone(phone)
+                viewModel.setElectricityBinding(campus, building, room, label)
+                showUtilitySettings = false
             },
         )
     }
@@ -729,6 +746,80 @@ private fun AlipayRechargeDialog(
 }
 
 @Composable
+private fun UtilitySettingsDialog(
+    settings: AppSettings,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String, String) -> Unit,
+) {
+    var phone by remember(settings.utilityPhone) { mutableStateOf(settings.utilityPhone) }
+    var campus by remember(settings.elecCampus) { mutableStateOf(settings.elecCampus) }
+    var building by remember(settings.elecBuilding) { mutableStateOf(settings.elecBuilding) }
+    var room by remember(settings.elecRoom) { mutableStateOf(settings.elecRoom) }
+    var label by remember(settings.elecLabel) { mutableStateOf(settings.elecLabel) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("生活缴费绑定") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "手机号用于查询浴室/洗衣机余额；电费房间 ID 来自学校缴费系统。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it.filter(Char::isDigit) },
+                    label = { Text("浴室/洗衣机手机号") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                OutlinedTextField(
+                    value = campus,
+                    onValueChange = { campus = it },
+                    label = { Text("电费校区 ID（默认 1sh）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = building,
+                    onValueChange = { building = it },
+                    label = { Text("电费楼栋 ID（默认 226）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = room,
+                    onValueChange = { room = it },
+                    label = { Text("电费房间 ID（默认 8169）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text("电费显示名称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(phone, campus, building, room, label) }) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
 private fun UtilityThresholdDialog(
     kind: UtilityKind,
     current: Double,
@@ -742,7 +833,15 @@ private fun UtilityThresholdDialog(
     val unit = if (kind == UtilityKind.ELECTRICITY) "度" else "元"
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (kind == UtilityKind.ELECTRICITY) "电费提醒阈值" else "水控提醒阈值") },
+        title = {
+            Text(
+                when (kind) {
+                    UtilityKind.ELECTRICITY -> "电费提醒阈值"
+                    UtilityKind.WATER -> "浴室提醒阈值"
+                    UtilityKind.WASHER -> "洗衣机提醒阈值"
+                },
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("余额低于该值时提醒，每天最多一次。")
@@ -943,24 +1042,33 @@ private fun CampusCardSection(
 private fun UtilitySection(
     state: CampusUtilityState,
     onRefresh: () -> Unit,
-    onRecharge: (Int) -> Unit,
+    onRecharge: (UtilityKind) -> Unit,
     onEditThreshold: (UtilityKind) -> Unit,
+    onEditSettings: () -> Unit,
 ) {
     SettingsCard(title = "生活缴费", icon = Icons.Rounded.Bolt) {
         UtilityRow(
-            title = "电费",
+            title = "电费 · 翡翠湖8号楼北楼照明",
             reading = state.electricity,
             emptyText = "暂未读取",
-            onRecharge = { onRecharge(1) },
+            onRecharge = { onRecharge(UtilityKind.ELECTRICITY) },
             onEditThreshold = { onEditThreshold(UtilityKind.ELECTRICITY) },
         )
         HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
         UtilityRow(
-            title = "水控",
+            title = "浴室热水 · 凯路水控",
             reading = state.water,
             emptyText = "暂未读取",
-            onRecharge = { onRecharge(222) },
+            onRecharge = { onRecharge(UtilityKind.WATER) },
             onEditThreshold = { onEditThreshold(UtilityKind.WATER) },
+        )
+        HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+        UtilityRow(
+            title = "洗衣机 · 智慧笑联",
+            reading = state.washer,
+            emptyText = "暂未读取",
+            onRecharge = { onRecharge(UtilityKind.WASHER) },
+            onEditThreshold = { onEditThreshold(UtilityKind.WASHER) },
         )
         state.error?.let { error ->
             Text(
@@ -972,10 +1080,11 @@ private fun UtilitySection(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onRefresh, enabled = !state.isSyncing) {
-                Text(if (state.isSyncing) "同步中..." else "刷新电费/水控")
+                Text(if (state.isSyncing) "同步中..." else "刷新余额")
             }
+            TextButton(onClick = onEditSettings) { Text("手机号/电费房间") }
             Text(
-                text = "点击铅笔修改阈值；默认电费 10 度、水控 5 元。",
+                text = "点击铅笔修改阈值；默认电费 10 度、浴室/洗衣机 5 元。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

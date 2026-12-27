@@ -25,7 +25,7 @@
 - 慧新易校：学号/密码登录后自动读取余额；6 小时后台刷新 + 打开应用刷新；账号密码用 Android Keystore 加密。
 - 低余额通知：校园卡/电费/水控低于阈值时发系统通知，每天最多一次，可在设置页开关并引导通知权限。
 - 账单：分页拉取最近 200 笔消费，缓存到 Room，离线可查；支持单笔详情和分类统计。
-- 生活缴费：翡翠湖 8 号楼北楼照明电费、水控余额；阈值可调；电费/水控充值页内 WebView。
+- 生活缴费：电费 408、浴室热水 448、洗衣机 416；支持校园卡余额直接支付+官方 H5 兜底；阈值可调。
 - 校园卡充值：跳转支付宝“校园派/校园一卡通”，选择合肥工业大学翡翠湖校区。
 - 天气：课表页天气条，降雨概率高时通知带伞。
 - AI 管家：第 5 个 Tab；DeepSeek 主用 + MiMo 备用；Key 存 Keystore；上下文预览；没 Key 也能本地回答。
@@ -39,7 +39,7 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.9.1`
+- 当前源码版本：`v0.10.0`
 - **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
 - 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
 - 回退源码：`git checkout v0.9.0`
@@ -116,6 +116,7 @@ tools/                 构建、安装、ADB 采集脚本
 - [版本与回退规范](docs/09-versioning.md)
 - [账单、生活缴费、充值与天气](docs/10-life-weather.md)
 - [AI 管家设计与隐私](docs/11-assistant.md)
+- [参考 HFUTBox 后的能力升级](docs/13-hfutbox-capabilities.md)
 - [云运动模块与每周定时](docs/12-yun-run.md)
 
 ## 重要假设（需要你确认）

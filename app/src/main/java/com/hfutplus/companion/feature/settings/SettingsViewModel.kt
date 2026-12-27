@@ -8,6 +8,7 @@ import com.hfutplus.companion.core.model.AppSettings
 import com.hfutplus.companion.core.model.ThemeMode
 import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.data.assistant.AssistantKeyStore
+import com.hfutplus.companion.data.campuscard.PaymentResult
 import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
@@ -121,10 +122,31 @@ class SettingsViewModel(
             when (kind) {
                 UtilityKind.ELECTRICITY -> settingsRepository.setElectricityThreshold(value)
                 UtilityKind.WATER -> settingsRepository.setWaterThreshold(value)
+                UtilityKind.WASHER -> settingsRepository.setWasherThreshold(value)
             }
             campusCardRepository.refreshUtilities()
         }
     }
+
+    fun setUtilityPhone(phone: String) {
+        viewModelScope.launch {
+            settingsRepository.setUtilityPhone(phone)
+            campusCardRepository.refreshUtilities()
+        }
+    }
+
+    fun setElectricityBinding(campus: String, building: String, room: String, label: String) {
+        viewModelScope.launch {
+            settingsRepository.setElectricityBinding(campus, building, room, label)
+            campusCardRepository.refreshUtilities()
+        }
+    }
+
+    suspend fun payUtility(
+        kind: UtilityKind,
+        amount: Double,
+        password: String,
+    ): Result<PaymentResult> = campusCardRepository.payUtility(kind, amount, password)
 
     fun setCampusNotifyEnabled(enabled: Boolean) {
         viewModelScope.launch {

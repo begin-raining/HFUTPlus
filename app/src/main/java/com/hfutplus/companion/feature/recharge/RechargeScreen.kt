@@ -81,7 +81,12 @@ fun RechargeScreen(
                     Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
                 }
                 Text(
-                    text = if (feeitemId == 1) "电费充值" else "水控充值",
+                    text = when (feeitemId) {
+                        408 -> "电费充值"
+                        448 -> "浴室充值"
+                        416 -> "洗衣机充值"
+                        else -> "缴费"
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )

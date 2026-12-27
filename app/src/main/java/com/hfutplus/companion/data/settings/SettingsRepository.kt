@@ -34,10 +34,17 @@ class SettingsRepository(private val context: Context) {
         val lastLowBalanceNotified = longPreferencesKey("last_low_balance_notified")
         val lastElectricityNotified = longPreferencesKey("last_electricity_notified")
         val lastWaterNotified = longPreferencesKey("last_water_notified")
+        val lastWasherNotified = longPreferencesKey("last_washer_notified")
         val weatherNotifyEnabled = booleanPreferencesKey("weather_notify_enabled")
         val lastRainNotified = longPreferencesKey("last_rain_notified")
         val electricityThreshold = doublePreferencesKey("electricity_threshold")
         val waterThreshold = doublePreferencesKey("water_threshold")
+        val washerThreshold = doublePreferencesKey("washer_threshold")
+        val utilityPhone = stringPreferencesKey("utility_phone")
+        val elecCampus = stringPreferencesKey("elec_campus")
+        val elecBuilding = stringPreferencesKey("elec_building")
+        val elecRoom = stringPreferencesKey("elec_room")
+        val elecLabel = stringPreferencesKey("elec_label")
         val assistantBaseUrl = stringPreferencesKey("assistant_base_url")
         val assistantModel = stringPreferencesKey("assistant_model")
         val assistantFallbackBaseUrl = stringPreferencesKey("assistant_fallback_base_url")
@@ -77,6 +84,7 @@ class SettingsRepository(private val context: Context) {
             lastLowBalanceNotifiedEpochDay = preferences[Keys.lastLowBalanceNotified],
             lastElectricityNotifiedEpochDay = preferences[Keys.lastElectricityNotified],
             lastWaterNotifiedEpochDay = preferences[Keys.lastWaterNotified],
+            lastWasherNotifiedEpochDay = preferences[Keys.lastWasherNotified],
             weatherNotifyEnabled = preferences[Keys.weatherNotifyEnabled]
                 ?: defaults.weatherNotifyEnabled,
             lastRainNotifiedEpochDay = preferences[Keys.lastRainNotified],
@@ -84,6 +92,13 @@ class SettingsRepository(private val context: Context) {
                 ?: defaults.electricityThreshold,
             waterThreshold = preferences[Keys.waterThreshold]
                 ?: defaults.waterThreshold,
+            washerThreshold = preferences[Keys.washerThreshold]
+                ?: defaults.washerThreshold,
+            utilityPhone = preferences[Keys.utilityPhone] ?: defaults.utilityPhone,
+            elecCampus = preferences[Keys.elecCampus] ?: defaults.elecCampus,
+            elecBuilding = preferences[Keys.elecBuilding] ?: defaults.elecBuilding,
+            elecRoom = preferences[Keys.elecRoom] ?: defaults.elecRoom,
+            elecLabel = preferences[Keys.elecLabel] ?: defaults.elecLabel,
             assistantBaseUrl = preferences[Keys.assistantBaseUrl]
                 ?: defaults.assistantBaseUrl,
             assistantModel = preferences[Keys.assistantModel]
@@ -149,6 +164,32 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun markWaterNotified(epochDay: Long) {
         context.settingsDataStore.edit { it[Keys.lastWaterNotified] = epochDay }
+    }
+
+    suspend fun markWasherNotified(epochDay: Long) {
+        context.settingsDataStore.edit { it[Keys.lastWasherNotified] = epochDay }
+    }
+
+    suspend fun setWasherThreshold(value: Double) {
+        context.settingsDataStore.edit { it[Keys.washerThreshold] = value }
+    }
+
+    suspend fun setUtilityPhone(phone: String) {
+        context.settingsDataStore.edit { it[Keys.utilityPhone] = phone.trim() }
+    }
+
+    suspend fun setElectricityBinding(
+        campus: String,
+        building: String,
+        room: String,
+        label: String,
+    ) {
+        context.settingsDataStore.edit {
+            it[Keys.elecCampus] = campus.trim().ifBlank { "1sh" }
+            it[Keys.elecBuilding] = building.trim()
+            it[Keys.elecRoom] = room.trim()
+            it[Keys.elecLabel] = label.trim().ifBlank { "电费" }
+        }
     }
 
     suspend fun setWeatherNotifyEnabled(enabled: Boolean) {
@@ -217,10 +258,17 @@ class SettingsRepository(private val context: Context) {
             lastLowBalanceNotifiedEpochDay = null,
             lastElectricityNotifiedEpochDay = null,
             lastWaterNotifiedEpochDay = null,
+            lastWasherNotifiedEpochDay = null,
             weatherNotifyEnabled = true,
             lastRainNotifiedEpochDay = null,
             electricityThreshold = 10.0,
             waterThreshold = 5.0,
+            washerThreshold = 5.0,
+            utilityPhone = "",
+            elecCampus = "1sh",
+            elecBuilding = "226",
+            elecRoom = "8169",
+            elecLabel = "翡翠湖8号楼北楼照明",
             assistantBaseUrl = "https://api.deepseek.com",
             assistantModel = "deepseek-chat",
             assistantFallbackBaseUrl = "https://api.xiaomimimo.com/v1",

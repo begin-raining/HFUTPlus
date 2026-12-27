@@ -143,6 +143,40 @@ class CampusCardRepository(
         }
     }
 
+    suspend fun payUtility(
+        kind: UtilityKind,
+        amount: Double,
+        password: String,
+    ): Result<PaymentResult> = mutex.withLock {
+        if (amount <= 0) return@withLock Result.failure(CampusCardApiException("充值金额必须大于 0"))
+        if (password.isBlank()) return@withLock Result.failure(CampusCardApiException("请输入校园卡支付密码"))
+        val credentials = store.loadCredentials()
+            ?: return@withLock Result.failure(CampusCardApiException("还没有连接慧新易校"))
+        val reading = when (kind) {
+            UtilityKind.ELECTRICITY -> _utilityState.value.electricity
+            UtilityKind.WATER -> _utilityState.value.water
+            UtilityKind.WASHER -> _utilityState.value.washer
+        }
+        val payload = reading?.rawData
+            ?: return@withLock Result.failure(CampusCardApiException("缺少账户信息，请先刷新余额"))
+        val feeitemId = when (kind) {
+            UtilityKind.ELECTRICITY -> 408
+            UtilityKind.WATER -> 448
+            UtilityKind.WASHER -> 416
+        }
+        runCatching {
+            val session = currentSession(credentials)
+            val result = api.payWithCampusCard(session, feeitemId, amount, payload, password)
+            // 支付成功后刷新校园卡与生活缴费余额；失败不影响支付结果回传。
+            runCatching {
+                val snapshot = api.queryCard(session)
+                persist(snapshot)
+            }
+            runCatching { syncUtilitiesInternal(session) }
+            result
+        }
+    }
+
     suspend fun refreshBills(): Result<Unit> = mutex.withLock {
         val credentials = store.loadCredentials()
             ?: return@withLock Result.failure(CampusCardApiException("还没有连接慧新易校"))
@@ -209,23 +243,37 @@ class CampusCardRepository(
     private suspend fun syncUtilitiesInternal(session: CampusCardSession) {
         val settings = settingsRepository.settings.first()
         val electricity = runCatching {
-            api.fetchElectricity(session).copy(threshold = settings.electricityThreshold)
+            api.fetchElectricity(
+                session = session,
+                campus = settings.elecCampus,
+                building = settings.elecBuilding,
+                room = settings.elecRoom,
+                label = settings.elecLabel,
+            ).copy(threshold = settings.electricityThreshold)
         }
         val water = runCatching {
-            api.fetchWater(session).copy(threshold = settings.waterThreshold)
+            api.fetchWater(session, settings.utilityPhone)
+                .copy(threshold = settings.waterThreshold)
+        }
+        val washer = runCatching {
+            api.fetchWasher(session, settings.utilityPhone)
+                .copy(threshold = settings.washerThreshold)
         }
         val errors = listOfNotNull(
             electricity.exceptionOrNull()?.userMessage()?.let { "电费：$it" },
-            water.exceptionOrNull()?.userMessage()?.let { "水控：$it" },
+            water.exceptionOrNull()?.userMessage()?.let { "浴室：$it" },
+            washer.exceptionOrNull()?.userMessage()?.let { "洗衣机：$it" },
         )
         _utilityState.value = CampusUtilityState(
             electricity = electricity.getOrNull(),
             water = water.getOrNull(),
+            washer = washer.getOrNull(),
             isSyncing = false,
             error = errors.takeIf { it.isNotEmpty() }?.joinToString("；"),
         )
         electricity.getOrNull()?.let { notifyUtilityIfLow(it) }
         water.getOrNull()?.let { notifyUtilityIfLow(it) }
+        washer.getOrNull()?.let { notifyUtilityIfLow(it) }
     }
 
     private suspend fun notifyUtilityIfLow(reading: UtilityReading) {
@@ -235,12 +283,14 @@ class CampusCardRepository(
         val already = when (reading.kind) {
             UtilityKind.ELECTRICITY -> settings.lastElectricityNotifiedEpochDay
             UtilityKind.WATER -> settings.lastWaterNotifiedEpochDay
+            UtilityKind.WASHER -> settings.lastWasherNotifiedEpochDay
         }
         if (already == today) return
         if (!notifier.notifyUtilityLow(reading.kind, reading.balance, reading.threshold)) return
         when (reading.kind) {
             UtilityKind.ELECTRICITY -> settingsRepository.markElectricityNotified(today)
             UtilityKind.WATER -> settingsRepository.markWaterNotified(today)
+            UtilityKind.WASHER -> settingsRepository.markWasherNotified(today)
         }
     }
 

@@ -2,6 +2,16 @@
 
 格式：SemVer（`MAJOR.MINOR.PATCH`），每个可安装版本对应一个 Git tag 和 `releases/vX.Y.Z/`。
 
+## v0.10.0 — 2026-12-28
+
+- 慧新易校登录升级为 `snoNew` + 安全键盘编码，保留旧 `sno` 回退。
+- 校园卡查询改用 `getCampusCards`，保留旧 `queryCard` 回退。
+- 电费切换到当前收费项目 `feeitemid=408`；浴室 `448`；洗衣机 `416`。
+- 新增加浴室热水余额、洗衣机余额；设置页可绑定手机号和电费房间 ID。
+- 新增校园卡直接支付：`blade-pay/pay` 三步流程 + 客户端签名；支付密码仅本次使用，不保存。
+- 支持从电费/浴室/洗衣机余额页进入支付或官方 H5 充值页。
+- 参考 HFUTBox v3.6.2 的接口行为（该仓库未声明 license，未复制其源码）。
+
 ## v0.9.1 — 2026-12-08
 
 - 完善网络错误提示：`No route to host` / `EHOSTUNREACH` / `Failed to connect` 统一提示连接校园网或学校 VPN。

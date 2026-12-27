@@ -9,12 +9,19 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.security.MessageDigest
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 data class CampusCardSession(
@@ -27,9 +34,23 @@ class CampusCardAuthException(message: String) : Exception(message)
 
 class CampusCardApiException(message: String) : Exception(message)
 
+class CampusPaymentPendingException(
+    val orderId: String,
+    message: String,
+) : Exception(message)
+
 data class RechargeRequest(
     val url: String,
     val headers: Map<String, String>,
+)
+
+data class PaymentOrder(
+    val orderId: String,
+    val payTypeId: String,
+)
+
+data class PaymentResult(
+    val orderId: String,
 )
 
 @Serializable
@@ -104,13 +125,49 @@ class CampusCardApi(
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun login(username: String, password: String): CampusCardSession = withContext(Dispatchers.IO) {
+        val modern = runCatching { loginSnoNew(username, password) }
+        if (modern.isSuccess) return@withContext modern.getOrThrow()
+        // 兼容旧版 sno：部分账号/旧服务仍可用；新接口成功时不会走到这里。
+        val legacy = runCatching { loginLegacy(username, password) }
+        legacy.getOrElse {
+            throw modern.exceptionOrNull() ?: it
+        }
+    }
+
+    private fun loginSnoNew(username: String, password: String): CampusCardSession {
+        val numeric = password.isNotEmpty() && password.all(Char::isDigit)
+        val keyboardType = if (numeric) "Number" else "Standard"
+        val keyboardRequest = Request.Builder()
+            .url("$baseUrl/berserker-secure/keyboard?type=$keyboardType&order=0")
+            .header("User-Agent", USER_AGENT)
+            .get()
+            .build()
+        val keyboardRoot = client.newCall(keyboardRequest).execute().use { response ->
+            if (!response.isSuccessful) throw CampusCardAuthException("登录安全键盘获取失败（HTTP ${response.code}）")
+            runCatching { parserJson.parseToJsonElement(response.body?.string().orEmpty()).jsonObject }
+                .getOrElse { throw CampusCardApiException("安全键盘响应无法解析") }
+        }
+        val keyboard = keyboardRoot["data"]?.jsonObject
+            ?: throw CampusCardApiException("安全键盘响应缺少 data")
+        val encodedPassword = encodeKeyboardPassword(keyboard, password)
+        return requestToken(username, encodedPassword, "snoNew")
+    }
+
+    private fun loginLegacy(username: String, password: String): CampusCardSession =
+        requestToken(username, password, "sno")
+
+    private fun requestToken(
+        username: String,
+        password: String,
+        loginType: String,
+    ): CampusCardSession {
         val form = FormBody.Builder()
             .add("username", username)
             .add("password", password)
             .add("grant_type", "password")
             .add("scope", "all")
             .add("loginFrom", "app")
-            .add("logintype", "sno")
+            .add("logintype", loginType)
             .add("device_token", "h5")
             .build()
         val request = Request.Builder()
@@ -129,7 +186,7 @@ class CampusCardApi(
             if (dto.accessToken.isBlank()) {
                 throw CampusCardAuthException("登录失败，未返回会话")
             }
-            CampusCardSession(
+            return CampusCardSession(
                 accessToken = dto.accessToken,
                 refreshToken = dto.refreshToken,
                 expiresAtEpochMillis = System.currentTimeMillis() +
@@ -138,22 +195,64 @@ class CampusCardApi(
         }
     }
 
+    private fun encodeKeyboardPassword(keyboard: JsonObject, password: String): String {
+        val number = keyboard["numberKeyboard"]?.jsonPrimitive?.content.orEmpty()
+        val lower = keyboard["lowerLetterKeyboard"]?.jsonPrimitive?.content.orEmpty()
+        val upper = keyboard["upperLetterKeyboard"]?.jsonPrimitive?.content.orEmpty()
+        val symbol = keyboard["symbolKeyboard"]?.jsonPrimitive?.content.orEmpty()
+        val uuid = keyboard["uuid"]?.jsonPrimitive?.content
+            ?: throw CampusCardApiException("安全键盘缺少 uuid")
+        val lowerOrder = "qwertyuiopasdfghjklzxcvbnm"
+        val upperOrder = "QWERTYUIOPASDFGHJKLZXCVBNM"
+        val symbols = "*\\-[]{} /! ,<>?~&@#.:+|`%'\$;^\"_".replace(" ", "")
+        val out = buildString {
+            password.forEach { ch ->
+                when {
+                    ch.isDigit() -> append(number.getOrNull(ch - '0'))
+                    ch in lower -> append(lower.getOrNull(lowerOrder.indexOf(ch)))
+                    ch in upper -> append(upper.getOrNull(upperOrder.indexOf(ch)))
+                    else -> {
+                        val index = symbols.indexOf(ch)
+                        if (index < 0) throw CampusCardApiException("密码包含安全键盘不支持的字符")
+                        append(symbol.getOrNull(index))
+                    }
+                }
+            }
+            append("\$1\$").append(uuid)
+        }
+        if (out.length <= 3) throw CampusCardApiException("安全键盘编码失败")
+        return out
+    }
+
     suspend fun queryCard(session: CampusCardSession): CampusCardSnapshot = withContext(Dispatchers.IO) {
+        val primary = runCatching {
+            getWithBearer(
+                "/berserker-app/ykt/tsm/getCampusCards",
+                session,
+            ).let(::parseQueryCard)
+        }
+        if (primary.isSuccess) return@withContext primary.getOrThrow()
+        // 旧服务/旧账号回退到 queryCard。
+        val fallback = runCatching {
+            getWithBearer(
+                "/berserker-app/ykt/tsm/queryCard?synAccessSource=app",
+                session,
+            ).let(::parseQueryCard)
+        }
+        fallback.getOrElse { throw primary.exceptionOrNull() ?: it }
+    }
+
+    private fun getWithBearer(path: String, session: CampusCardSession): String {
         val request = Request.Builder()
-            .url("$baseUrl/berserker-app/ykt/tsm/queryCard?synAccessSource=app")
+            .url("$baseUrl$path")
             .header("synjones-auth", "bearer ${session.accessToken}")
             .header("User-Agent", USER_AGENT)
             .get()
             .build()
         client.newCall(request).execute().use { response ->
-            if (response.code == 401) {
-                throw CampusCardAuthException("校园卡会话已过期")
-            }
-            if (!response.isSuccessful) {
-                throw CampusCardApiException("余额查询失败（HTTP ${response.code}）")
-            }
-            val body = response.body?.string().orEmpty()
-            parseQueryCard(body)
+            if (response.code == 401) throw CampusCardAuthException("校园卡会话已过期")
+            if (!response.isSuccessful) throw CampusCardApiException("查询失败（HTTP ${response.code}）")
+            return response.body?.string().orEmpty()
         }
     }
 
@@ -207,80 +306,221 @@ class CampusCardApi(
         result
     }
 
-    suspend fun fetchElectricity(session: CampusCardSession): UtilityReading =
-        withContext(Dispatchers.IO) {
-            val config = getCharge("/feeitem/singleFeeitem?feeitemid=1", session)
-            val root = parserJson.parseToJsonElement(config).jsonObject
-            val feeitem = root["feeitem"]?.jsonObject
-            val scene = root["sceneinfo"]?.jsonPrimitive?.content.orEmpty()
-            val impl = feeitem?.get("feeitemImplBean")?.jsonObject
-            val implValue = impl?.get("value")?.jsonPrimitive?.content.orEmpty()
-            val threshold = Regex("\"electricwarn\"\\s*:\\s*\"([0-9.]+)\"")
-                .find(implValue)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 10.0
-            val campus = Regex("campus:([^#;]+)").find(scene)?.groupValues?.getOrNull(1)
-                ?: throw CampusCardApiException("缺少校区信息")
-            val building = Regex("building:([^#;]+)").find(scene)?.groupValues?.getOrNull(1)
-                ?: throw CampusCardApiException("缺少楼栋信息")
-            val room = Regex("room:([^#;]+)").find(scene)?.groupValues?.getOrNull(1)
-                ?: throw CampusCardApiException("缺少房间信息")
-            val body = postCharge(
-                path = "/feeitem/getThirdData",
-                form = mapOf(
-                    "feeitemid" to "1",
-                    "type" to "IEC",
-                    "level" to "3",
-                    "campus" to campus,
-                    "building" to building,
-                    "room" to room,
-                ),
-                session = session,
-            )
-            val map = parserJson.parseToJsonElement(body).jsonObject["map"]?.jsonObject
-                ?: throw CampusCardApiException("电费响应缺少 map")
-            val balance = map["surplusCharge"]?.jsonPrimitive?.content?.toDoubleOrNull()
-                ?: firstNumber(map["showData"]?.jsonObject)
-                ?: throw CampusCardApiException("没有找到剩余电量")
-            UtilityReading(
-                kind = UtilityKind.ELECTRICITY,
-                label = "翡翠湖8号楼北楼照明",
-                balance = balance,
-                threshold = threshold,
-                updatedAt = System.currentTimeMillis(),
-            )
-        }
+    suspend fun fetchElectricity(
+        session: CampusCardSession,
+        campus: String,
+        building: String,
+        room: String,
+        label: String,
+    ): UtilityReading = withContext(Dispatchers.IO) {
+        val config = getCharge("/feeitem/singleFeeitem?feeitemid=408", session)
+        val root = parserJson.parseToJsonElement(config).jsonObject
+        val feeitem = root["feeitem"]?.jsonObject
+        val impl = feeitem?.get("feeitemImplBean")?.jsonObject
+        val implValue = impl?.get("value")?.jsonPrimitive?.content.orEmpty()
+        val threshold = Regex("\"electricwarn\"\\s*:\\s*\"([0-9.]+)\"")
+            .find(implValue)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: 10.0
+        val body = postCharge(
+            path = "/feeitem/getThirdData",
+            form = mapOf(
+                "feeitemid" to "408",
+                "type" to "IEC",
+                "level" to "3",
+                "campus" to campus,
+                "building" to building,
+                "room" to room,
+            ),
+            session = session,
+        )
+        val map = chargeMap(body)
+        val balance = map["surplusCharge"]?.jsonPrimitive?.content?.toDoubleOrNull()
+            ?: firstNumber(map["showData"]?.jsonObject)
+            ?: throw CampusCardApiException("没有找到剩余电量")
+        UtilityReading(
+            kind = UtilityKind.ELECTRICITY,
+            label = label,
+            balance = balance,
+            threshold = threshold,
+            updatedAt = System.currentTimeMillis(),
+            rawData = map["data"]?.toString(),
+        )
+    }
 
-    suspend fun fetchWater(session: CampusCardSession): UtilityReading =
+    suspend fun fetchWater(session: CampusCardSession, phone: String): UtilityReading =
         withContext(Dispatchers.IO) {
-            val config = getCharge("/feeitem/singleFeeitem?feeitemid=222", session)
-            val root = parserJson.parseToJsonElement(config).jsonObject
-            val scene = root["sceneinfo"]?.jsonPrimitive?.content.orEmpty()
-            val phone = Regex("telPhone:([0-9]+)").find(scene)?.groupValues?.getOrNull(1)
-                ?: throw CampusCardApiException("缺少水控手机号")
+            if (phone.isBlank()) throw CampusCardApiException("请先设置水控手机号")
             val body = postCharge(
                 path = "/feeitem/getThirdData",
                 form = mapOf(
-                    "feeitemid" to "222",
+                    "feeitemid" to "448",
                     "type" to "IEC",
-                    "level" to "1",
+                    "level" to "0",
                     "telPhone" to phone,
                 ),
                 session = session,
             )
-            val map = parserJson.parseToJsonElement(body).jsonObject["map"]?.jsonObject
-                ?: throw CampusCardApiException("水控响应缺少 map")
-            val balanceCents = map["data"]?.jsonObject?.get("accountMoney")?.jsonPrimitive?.content
-                ?.toDoubleOrNull()
-            val balance = balanceCents?.div(1000.0)
-                ?: firstNumber(map["showData"]?.jsonObject)
-                ?: throw CampusCardApiException("没有找到水控余额")
+            val map = chargeMap(body)
+            val data = map["data"]?.jsonObject
+            val balance = data?.let {
+                val money = it["accountMoney"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0
+                val given = it["accountGivenMoney"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0
+                if (money > 0 || given > 0) (money + given) / 1000.0 else null
+            } ?: firstNumber(map["showData"]?.jsonObject)
+                ?: throw CampusCardApiException("没有找到浴室余额")
             UtilityReading(
                 kind = UtilityKind.WATER,
-                label = "水控 · 浴池",
+                label = "浴室热水 · 凯路水控",
                 balance = balance,
                 threshold = 5.0,
                 updatedAt = System.currentTimeMillis(),
+                rawData = data?.toString(),
             )
         }
+
+    suspend fun fetchWasher(session: CampusCardSession, phone: String): UtilityReading =
+        withContext(Dispatchers.IO) {
+            if (phone.isBlank()) throw CampusCardApiException("请先设置洗衣机手机号")
+            val body = postCharge(
+                path = "/feeitem/getThirdData",
+                form = mapOf(
+                    "feeitemid" to "416",
+                    "type" to "IEC",
+                    "level" to "0",
+                    "telPhone" to phone,
+                ),
+                session = session,
+            )
+            val map = chargeMap(body)
+            val data = map["data"]?.jsonObject
+            val balance = data?.get("balance")?.jsonPrimitive?.content?.toDoubleOrNull()
+                ?: firstNumber(map["showData"]?.jsonObject)
+                ?: throw CampusCardApiException("没有找到洗衣机余额")
+            UtilityReading(
+                kind = UtilityKind.WASHER,
+                label = "洗衣机 · 智慧笑联",
+                balance = balance,
+                threshold = 5.0,
+                updatedAt = System.currentTimeMillis(),
+                rawData = data?.toString(),
+            )
+        }
+
+    suspend fun payWithCampusCard(
+        session: CampusCardSession,
+        feeitemId: Int,
+        amount: Double,
+        thirdParty: String,
+        password: String,
+    ): PaymentResult = withContext(Dispatchers.IO) {
+        val amountText = if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toString()
+        val step1 = postPayForm(
+            form = mapOf(
+                "feeitemid" to feeitemId.toString(),
+                "tranamt" to amountText,
+                "flag" to "choose",
+                "paystep" to "0",
+                "third_party" to thirdParty,
+            ),
+            session = session,
+        )
+        val orderData = step1["data"]?.jsonObject
+            ?: throw CampusCardApiException(step1["msg"]?.jsonPrimitive?.content ?: "下单失败")
+        val orderId = orderData["orderid"]?.jsonPrimitive?.content
+            ?: orderData["orderId"]?.jsonPrimitive?.content
+            ?: throw CampusCardApiException("下单失败，未返回订单号")
+        val payList = orderData["payList"]?.jsonArray.orEmpty()
+        val cardPay = payList.firstOrNull { it.jsonObject["pay_type_code"]?.jsonPrimitive?.content == "CARDTSM" }
+            ?: payList.firstOrNull()
+            ?: throw CampusCardApiException("未找到校园卡支付方式")
+        val payTypeId = cardPay.jsonObject["id"]?.jsonPrimitive?.content
+            ?: throw CampusCardApiException("支付方式缺少 id")
+
+        val step2 = postPayForm(
+            form = mapOf(
+                "paystep" to "2",
+                "orderid" to orderId,
+                "paytype" to "CARDTSM",
+                "paytypeid" to payTypeId,
+            ),
+            session = session,
+        )
+        val passwordMap = step2["data"]?.jsonObject?.get("passwordMap")?.jsonObject
+            ?: throw CampusCardApiException("获取支付凭据失败")
+        val uuid = passwordMap.keys.firstOrNull()
+            ?: throw CampusCardApiException("支付凭据为空")
+        val passwordKey = passwordMap[uuid]?.jsonPrimitive?.content.orEmpty()
+        val encoded = buildString {
+            password.forEach { ch ->
+                val index = passwordKey.indexOf(ch)
+                if (index < 0) throw CampusCardApiException("支付密码与凭据不匹配")
+                append(index)
+            }
+        }
+        val step3 = runCatching {
+            postPayForm(
+                form = mapOf(
+                    "paystep" to "2",
+                    "orderid" to orderId,
+                    "paytype" to "CARDTSM",
+                    "paytypeid" to payTypeId,
+                    "password" to encoded,
+                    "uuid" to uuid,
+                    "isWX" to "0",
+                ),
+                session = session,
+            )
+        }.getOrElse {
+            throw CampusPaymentPendingException(orderId, it.message ?: "支付结果待确认")
+        }
+        if (step3["success"]?.jsonPrimitive?.booleanOrNull != true) {
+            throw CampusCardApiException(step3["msg"]?.jsonPrimitive?.content ?: "支付失败")
+        }
+        PaymentResult(orderId)
+    }
+
+    private fun postPayForm(form: Map<String, String>, session: CampusCardSession): JsonObject {
+        // 学校 H5 的 blade-pay 客户端签名：APP_ID + TIMESTAMP + SIGN_TYPE + NONCE，
+        // 对除 SIGN/SECRET_KEY 外的字段按 key 排序后拼接，末尾加 SECRET_KEY 再做 SHA256。
+        val timestamp = LocalDateTime.now().format(
+            DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS", Locale.CHINA),
+        )
+        val nonce = (1..10).map { NONCE_ALPHABET.random() }.joinToString("")
+        val payload = form.toMutableMap().apply {
+            put("APP_ID", "56321")
+            put("TIMESTAMP", timestamp)
+            put("SIGN_TYPE", "SHA256")
+            put("NONCE", nonce)
+        }
+        val raw = payload
+            .filterKeys { it != "SIGN" && it != "SECRET_KEY" }
+            .filterValues { it.isNotBlank() }
+            .toSortedMap()
+            .entries
+            .joinToString("&") { "${it.key}=${it.value}" } + "&SECRET_KEY=$PAY_SECRET_KEY"
+        val signature = MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02X".format(it) }
+        payload["SIGN"] = signature
+        val body = FormBody.Builder().apply {
+            payload.forEach { (key, value) -> add(key, value) }
+        }.build()
+        val request = Request.Builder()
+            .url("$baseUrl/blade-pay/pay")
+            .header("Authorization", CHARGE_BASIC_AUTH)
+            .header("synjones-auth", "bearer ${session.accessToken}")
+            .header("User-Agent", USER_AGENT)
+            .post(body)
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw CampusCardApiException("支付失败（HTTP ${response.code}）")
+            return runCatching {
+                parserJson.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+            }.getOrElse { throw CampusCardApiException("支付响应无法解析") }
+        }
+    }
+
+    private fun chargeMap(body: String): JsonObject = parserJson.parseToJsonElement(body)
+        .jsonObject["map"]?.jsonObject ?: throw CampusCardApiException("缴费响应缺少 map")
 
     private fun getCharge(path: String, session: CampusCardSession): String {
         val request = Request.Builder()
@@ -343,6 +583,8 @@ class CampusCardApi(
         private const val BASIC_AUTH =
             "Basic bW9iaWxlX3NlcnZpY2VfcGxhdGZvcm06bW9iaWxlX3NlcnZpY2VfcGxhdGZvcm1fc2VjcmV0"
         private const val CHARGE_BASIC_AUTH = "Basic Y2hhcmdlOmNoYXJnZV9zZWNyZXQ="
+        private const val PAY_SECRET_KEY = "0osTIhce7uPvDKHz6aa67bhCukaKoYl4"
+        private const val NONCE_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
         private val parserJson = Json { ignoreUnknownKeys = true }
 

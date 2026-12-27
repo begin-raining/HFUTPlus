@@ -49,13 +49,15 @@
   - 余额写入共享设置，桌面小组件可读。
 - 已接通：
   - 账单：`/berserker-search/search/personal/turnover`（分页，金额分）。
-  - 电费：`/charge/feeitem/singleFeeitem?feeitemid=1` + `/charge/feeitem/getThirdData`，返回剩余电量。
-  - 水控：`feeitemid=222`，`getThirdData` 返回 `accountMoney`（0.001 元）。
-  - 充值：`/charge/feeitem/toAppitem?feeitemid=1|222`，重定向到 `/charge-app/`。
+  - 电费：`feeitemid=408`，`getThirdData` 返回 `surplusCharge`（度）。
+  - 浴室：`feeitemid=448`，`getThirdData` 按手机号返回 `accountMoney`（0.001 元）。
+  - 洗衣机：`feeitemid=416`，`getThirdData` 按手机号返回 `balance`（元）。
+  - 充值：`/charge/feeitem/toAppitem?feeitemid=408|448|416` 或 `blade-pay/pay` 三步支付。
+  - 登录：`berserker-secure/keyboard` + `logintype=snoNew`。
 - 还未确认：
-  - [ ] 电费/水控阈值是否可自定义（当前电费读学校 `electricwarn`，水控固定 5 元）。
-  - [ ] 充值完成回调/订单状态。
-  - [ ] 水控外部 H5 `210.45.246.97` 的接口。
+  - [ ] 支付完成后的订单状态回查。
+  - [ ] 洗衣机完整下单/控制协议。
+  - [ ] 电费空调/照明双表及历史用量。
 
 > 本次登录只用于本人授权调试，没有把账号、密码或 token 写入仓库/日志。WebVPN 会话已退出，相关标签页已关闭。
 

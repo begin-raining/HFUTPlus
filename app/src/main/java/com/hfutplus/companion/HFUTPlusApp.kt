@@ -29,7 +29,9 @@ import androidx.navigation.compose.rememberNavController
 import com.hfutplus.companion.feature.agenda.AgendaScreen
 import com.hfutplus.companion.feature.assistant.AssistantScreen
 import com.hfutplus.companion.feature.bills.BillsScreen
+import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.feature.recharge.RechargeScreen
+import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
 import com.hfutplus.companion.feature.timetable.TimetableScreen
 import com.hfutplus.companion.feature.todo.TodoScreen
@@ -129,12 +131,26 @@ fun HFUTPlusApp() {
                     container = container,
                     onOpenBills = { navController.navigate("bills") },
                     onOpenRecharge = { id -> navController.navigate("recharge/$id") },
+                    onOpenUtilityRecharge = { kind ->
+                        navController.navigate("recharge-utility/${kind.name}")
+                    },
                 )
             }
             composable("bills") {
                 BillsScreen(
                     container = container,
                     onBack = { navController.popBackStack() },
+                )
+            }
+            composable("recharge-utility/{kind}") { entry ->
+                val kind = UtilityKind.entries.firstOrNull {
+                    it.name == entry.arguments?.getString("kind")
+                } ?: UtilityKind.ELECTRICITY
+                UtilityRechargeScreen(
+                    container = container,
+                    kind = kind,
+                    onBack = { navController.popBackStack() },
+                    onOpenOfficial = { id -> navController.navigate("recharge/$id") },
                 )
             }
             composable("recharge/{feeitemId}") { entry ->
