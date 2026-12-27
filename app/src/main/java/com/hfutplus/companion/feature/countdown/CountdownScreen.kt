@@ -161,7 +161,7 @@ fun CountdownScreen(
                     onDelete = { container.countdownStore.delete(pair.first.id) },
                 )
             }
-            if (upcoming.isNotEmpty()) {
+            if (upcoming.isNotEmpty() && passed.isNotEmpty()) {
                 item {
                     Text(
                         "已过去",

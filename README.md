@@ -39,7 +39,7 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.11.0`
+- 当前源码版本：`v0.11.1`
 - **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
 - 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
 - 回退源码：`git checkout v0.9.0`
