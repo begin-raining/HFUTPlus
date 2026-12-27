@@ -39,7 +39,7 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.10.0`
+- 当前源码版本：`v0.11.0`
 - **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
 - 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
 - 回退源码：`git checkout v0.9.0`
@@ -117,6 +117,7 @@ tools/                 构建、安装、ADB 采集脚本
 - [账单、生活缴费、充值与天气](docs/10-life-weather.md)
 - [AI 管家设计与隐私](docs/11-assistant.md)
 - [参考 HFUTBox 后的能力升级](docs/13-hfutbox-capabilities.md)
+- [主题配色、倒数日与考试信息来源](docs/14-theme-countdown-exams.md)
 - [云运动模块与每周定时](docs/12-yun-run.md)
 
 ## 重要假设（需要你确认）

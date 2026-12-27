@@ -10,6 +10,7 @@ import com.hfutplus.companion.data.assistant.AssistantContextBuilder
 import com.hfutplus.companion.data.assistant.AssistantKeyStore
 import com.hfutplus.companion.data.assistant.OpenAiCompatibleAssistantGateway
 import com.hfutplus.companion.data.campuscard.CampusCardRepository
+import com.hfutplus.companion.data.countdown.CountdownStore
 import com.hfutplus.companion.data.local.AppDatabase
 import com.hfutplus.companion.data.local.DatabaseSeeder
 import com.hfutplus.companion.data.repository.CourseRepository
@@ -47,6 +48,7 @@ class AppContainer(context: Context) {
     )
     val campusCardGateway: CampusCardGateway = campusCardRepository
     val weatherRepository = WeatherRepository(context.applicationContext, settingsRepository)
+    val countdownStore = CountdownStore(context.applicationContext)
     val ledgerGateway: LedgerGateway = UnconfiguredLedgerGateway()
     val assistantKeyStore = AssistantKeyStore(context.applicationContext)
     val assistantGateway: AssistantGateway = OpenAiCompatibleAssistantGateway(

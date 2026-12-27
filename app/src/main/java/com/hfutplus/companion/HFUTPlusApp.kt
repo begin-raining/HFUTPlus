@@ -29,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import com.hfutplus.companion.feature.agenda.AgendaScreen
 import com.hfutplus.companion.feature.assistant.AssistantScreen
 import com.hfutplus.companion.feature.bills.BillsScreen
+import com.hfutplus.companion.feature.countdown.CountdownScreen
 import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
@@ -57,7 +58,8 @@ fun HFUTPlusApp() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val fullScreen = currentRoute == "bills" || currentRoute?.startsWith("recharge") == true
+    val fullScreen = currentRoute == "bills" || currentRoute == "countdown" ||
+        currentRoute?.startsWith("recharge") == true
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -134,10 +136,17 @@ fun HFUTPlusApp() {
                     onOpenUtilityRecharge = { kind ->
                         navController.navigate("recharge-utility/${kind.name}")
                     },
+                    onOpenCountdown = { navController.navigate("countdown") },
                 )
             }
             composable("bills") {
                 BillsScreen(
+                    container = container,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("countdown") {
+                CountdownScreen(
                     container = container,
                     onBack = { navController.popBackStack() },
                 )

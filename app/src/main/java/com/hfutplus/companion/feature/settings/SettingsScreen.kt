@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -107,6 +108,7 @@ fun SettingsScreen(
     onOpenBills: () -> Unit,
     onOpenRecharge: (Int) -> Unit,
     onOpenUtilityRecharge: (UtilityKind) -> Unit,
+    onOpenCountdown: () -> Unit,
 ) {
     val viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -125,6 +127,7 @@ fun SettingsScreen(
     val assistantFallbackReady by viewModel.assistantFallbackReady.collectAsStateWithLifecycle()
     val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
     val bills by container.campusCardRepository.bills.collectAsStateWithLifecycle(emptyList())
+    val countdowns by container.countdownStore.items.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showSemesterDialog by remember { mutableStateOf(false) }
     var showBalanceDialog by remember { mutableStateOf(false) }
@@ -255,6 +258,12 @@ fun SettingsScreen(
             BillsSection(
                 count = bills.size,
                 onOpen = onOpenBills,
+            )
+        }
+        item {
+            CountdownSection(
+                countdowns = countdowns,
+                onOpen = onOpenCountdown,
             )
         }
         item {
@@ -1149,6 +1158,30 @@ private fun BillsSection(count: Int, onOpen: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(onClick = onOpen) { Text("查看账单明细") }
+    }
+}
+
+@Composable
+private fun CountdownSection(
+    countdowns: List<com.hfutplus.companion.data.countdown.CountdownItem>,
+    onOpen: () -> Unit,
+) {
+    val today = java.time.LocalDate.now()
+    val next = countdowns.mapNotNull { item ->
+        val date = runCatching { java.time.LocalDate.parse(item.date) }.getOrNull() ?: return@mapNotNull null
+        val days = java.time.temporal.ChronoUnit.DAYS.between(today, date)
+        if (days < 0) null else Triple(item, date, days)
+    }.minByOrNull { it.third }
+    SettingsCard(title = "倒数日", icon = Icons.Rounded.Flag) {
+        Text(
+            text = next?.let { (item, date, days) ->
+                "最近：${item.title} · ${date.monthValue}月${date.dayOfMonth}日 · $days 天后"
+            } ?: if (countdowns.isEmpty()) "还没有倒数日，添加考试、放假、四六级等节点。"
+            else "所有倒数日都已经过去。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onOpen) { Text("打开倒数日") }
     }
 }
 
