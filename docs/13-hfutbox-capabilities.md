@@ -55,9 +55,20 @@
 - “去充值”进入 App 内校园卡支付；页面保留“改用学校官方充值页”兜底。
 - v0.12.0 新增“外观 → 主题色”：晴空、翡翠湖、深海、鸢尾、海棠、落日六套；主色、深浅色表面、顶部渐变、机构封面、底部导航与小组件同步。配色数值参考 HFUTBox v3.6.2 的色板，用 Compose 独立实现。
 
+### 7. 应用内更新
+
+- v0.13.0 参考 HFUTBox 的 GitHub Releases 自动更新思路，独立用 Kotlin/OkHttp/Compose 实现：
+  - “设置 → 版本与更新”手动检查；
+  - 公开仓库 latest release，校验版本；
+  - API asset 地址下载，失败回退 browser_download_url；
+  - SHA-256、大小、包名、versionCode、签名校验；
+  - FileProvider + 系统安装器覆盖安装，本地数据保留；
+  - 不内置 GitHub token，不静默安装、不绕过系统确认。
+- 详细流程与限制见 `docs/15-in-app-updates.md`。
+
 ## 未采用
 
-- 自动更新、WebVPN/验证码 OCR、成绩/考试、雨课堂、教务课表抓取。
+- WebVPN/验证码 OCR、成绩/考试、雨课堂、教务课表抓取。
 - 洗衣机完整下单/控制协议。
 - 任何来源不明的 APK 内嵌/自动代跑逻辑。
 - 未复制 HFUTBox 的 UI/CSS/JS 源码。

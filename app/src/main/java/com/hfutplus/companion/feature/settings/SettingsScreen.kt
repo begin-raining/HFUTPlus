@@ -1,8 +1,10 @@
 package com.hfutplus.companion.feature.settings
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import android.os.Build
 import android.widget.Toast
@@ -48,16 +50,19 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -87,8 +92,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hfutplus.companion.AppContainer
 import com.hfutplus.companion.BuildConfig
@@ -104,6 +113,8 @@ import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.core.model.UtilityReading
 import com.hfutplus.companion.core.model.WeatherSnapshot
 import com.hfutplus.companion.core.util.TimeUtils
+import com.hfutplus.companion.data.update.UpdateCandidate
+import com.hfutplus.companion.data.update.UpdateState
 import com.hfutplus.companion.widget.WidgetUpdateScheduler
 import java.time.LocalDate
 import java.util.Locale
@@ -124,6 +135,7 @@ fun SettingsScreen(
             container.campusCardRepository,
             container.weatherRepository,
             container.assistantKeyStore,
+            container.updateRepository,
         ),
     )
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -131,10 +143,12 @@ fun SettingsScreen(
     val utilityState by viewModel.utilityState.collectAsStateWithLifecycle()
     val assistantPrimaryReady by viewModel.assistantPrimaryReady.collectAsStateWithLifecycle()
     val assistantFallbackReady by viewModel.assistantFallbackReady.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
     val bills by container.campusCardRepository.bills.collectAsStateWithLifecycle(emptyList())
     val countdowns by container.countdownStore.items.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var showSemesterDialog by remember { mutableStateOf(false) }
     var showBalanceDialog by remember { mutableStateOf(false) }
     var showCampusLoginDialog by remember { mutableStateOf(false) }
@@ -149,6 +163,11 @@ fun SettingsScreen(
     }
     LaunchedEffect(settings.themeAccent, settings.themeMode) {
         WidgetUpdateScheduler.updateNow(context)
+    }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.resumeAfterInstallPermission()
+        }
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -459,8 +478,16 @@ fun SettingsScreen(
             }
         }
         item {
+            UpdateSection(
+                state = updateState,
+                onCheck = viewModel::checkForUpdates,
+                onDownload = viewModel::downloadUpdate,
+                onInstall = viewModel::installUpdate,
+                onOpenRelease = { url -> openReleaseUrl(context, url) },
+            )
+        }
+        item {
             SettingsCard(title = "关于", icon = Icons.Rounded.Info) {
-                SettingRow("版本", BuildConfig.VERSION_NAME)
                 SettingRow("应用", "HFUT+ 助手（个人学习项目）")
                 SettingRow("数据", "首启导入教务系统真实课表")
                 Text(
@@ -907,6 +934,205 @@ private fun UtilityThresholdDialog(
             TextButton(onClick = onDismiss) { Text("取消") }
         },
     )
+}
+
+@Composable
+private fun UpdateSection(
+    state: UpdateState,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onInstall: () -> Unit,
+    onOpenRelease: (String) -> Unit,
+) {
+    val canCheck = state !is UpdateState.Checking &&
+        state !is UpdateState.Downloading &&
+        state !is UpdateState.Verifying &&
+        state !is UpdateState.ReadyToInstall &&
+        state !is UpdateState.NeedsInstallPermission
+    SettingsCard(title = "版本与更新", icon = Icons.Rounded.SystemUpdate) {
+        SettingRow("当前版本", "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）")
+        SettingRow("更新源", "GitHub · ${BuildConfig.UPDATE_REPO}")
+        Spacer(Modifier.height(6.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(onClick = onCheck, enabled = canCheck) {
+                Text("检查更新")
+            }
+            TextButton(
+                onClick = { onOpenRelease("https://github.com/${BuildConfig.UPDATE_REPO}/releases") },
+            ) {
+                Text("打开发布页")
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        when (state) {
+            UpdateState.Idle -> UpdateHint("点击检查 GitHub Releases。确认安装时由系统覆盖升级，本地数据不会清除。")
+            UpdateState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("正在检查 GitHub Releases…", style = MaterialTheme.typography.bodySmall)
+            }
+            is UpdateState.UpToDate -> Text(
+                "已是最新版本 v${state.currentVersionName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            is UpdateState.Available -> {
+                UpdateCandidateSummary(state.candidate, onOpenRelease = onOpenRelease)
+                Spacer(Modifier.height(6.dp))
+                Button(onClick = onDownload) { Text("下载更新") }
+                UpdateHint("下载后会校验 SHA-256、包名、版本号和签名；覆盖安装不会卸载旧版本。")
+            }
+            is UpdateState.Downloading -> {
+                val total = state.totalBytes.coerceAtLeast(1L)
+                val progress = (state.downloadedBytes.toFloat() / total).coerceIn(0f, 1f)
+                Text(
+                    "正在下载 v${state.candidate.release.versionName}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "${formatUpdateSize(state.downloadedBytes)} / ${formatUpdateSize(total)} · ${(progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            is UpdateState.Verifying -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("正在校验安装包 SHA-256、版本号和签名…", style = MaterialTheme.typography.bodySmall)
+            }
+            is UpdateState.ReadyToInstall -> {
+                Text(
+                    "v${state.candidate.release.versionName} 下载完成，校验通过",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Button(onClick = onInstall) { Text("安装更新") }
+                UpdateHint("会拉起系统安装器。不要先卸载旧版本，课表、待办、主题和登录数据会保留。")
+            }
+            is UpdateState.NeedsInstallPermission -> {
+                Text(
+                    "需要允许“安装未知应用”",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+                Button(onClick = onInstall) { Text("去允许安装") }
+                UpdateHint("授权后返回本页会自动继续；如果系统没有继续，再点一次“去允许安装”。")
+            }
+            is UpdateState.Error -> {
+                Text(
+                    state.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                val candidate = state.candidate
+                if (candidate != null && candidate.apk.sha256.isNotBlank() && candidate.apk.sizeBytes > 0) {
+                    Button(onClick = onDownload) { Text("重新下载") }
+                }
+                if (candidate != null) {
+                    TextButton(onClick = { onOpenRelease(candidate.release.releaseUrl) }) {
+                        Text("查看版本说明")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateCandidateSummary(
+    candidate: UpdateCandidate,
+    onOpenRelease: (String) -> Unit,
+) {
+    val release = candidate.release
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "发现新版本 v${release.versionName}",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        val meta = buildList {
+            add(formatUpdateSize(candidate.apk.sizeBytes))
+            release.publishedAt?.take(10)?.takeIf { it.isNotBlank() }?.let { add("发布于 $it") }
+        }.joinToString(" · ")
+        if (meta.isNotBlank()) {
+            Text(
+                meta,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val notes = updateNotesPreview(release.notes)
+        if (notes.isNotBlank()) {
+            Text(
+                notes,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 8,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TextButton(onClick = { onOpenRelease(release.releaseUrl) }) {
+            Text("查看完整更新说明")
+        }
+    }
+}
+
+@Composable
+private fun UpdateHint(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+private fun updateNotesPreview(notes: String): String {
+    val normalized = notes.trim()
+    if (normalized.isBlank()) return ""
+    val heading = Regex("(?m)^##\\s+Changes\\s*$").find(normalized)
+    val section = if (heading != null) {
+        val rest = normalized.substring(heading.range.last + 1)
+        val nextHeading = Regex("(?m)^##\\s+").find(rest)
+        if (nextHeading != null) rest.substring(0, nextHeading.range.first) else rest
+    } else {
+        normalized
+    }
+    return section.lines()
+        .asSequence()
+        .map { it.trimEnd() }
+        .filterNot { it.trim().startsWith("```") }
+        .joinToString("\n")
+        .trim()
+        .take(1200)
+}
+
+private fun formatUpdateSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> String.format(Locale.CHINA, "%.1f MB", bytes / 1048576.0)
+    bytes >= 1024L -> String.format(Locale.CHINA, "%.0f KB", bytes / 1024.0)
+    else -> "$bytes B"
+}
+
+private fun openReleaseUrl(context: Context, url: String) {
+    val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+    val host = uri.host?.lowercase(Locale.ROOT)
+    if (uri.scheme != "https" || host != "github.com") {
+        Toast.makeText(context, "只允许打开 GitHub 发布页", Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.onFailure {
+        Toast.makeText(context, "无法打开浏览器", Toast.LENGTH_SHORT).show()
+    }
 }
 
 @Composable

@@ -22,7 +22,16 @@ Android 的 `versionCode` 必须单调递增；`versionName` 与 Git tag 一致�
    - 生成 `SHA256.txt`
    - 从模板生成 `RELEASE.md`
 5. `git add` / `git commit` / `git tag vX.Y.Z`。
-6. 真机安装验证；保留上一版 APK，不覆盖。
+6. push `main` 与 tag：`git push origin main vX.Y.Z`。
+7. 创建 GitHub Release，上传 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`。
+   公开仓库的最新 release 就是 App 内更新源；确认 APK asset 带 SHA-256 digest。
+8. 真机验证：安装旧版或测试版 → App 内检查更新 → 下载 → 系统安装 → 数据仍在；
+   保留上一版 APK，不覆盖。
+
+相关更新实现、安全边界和数据保留条件见 `docs/15-in-app-updates.md`。
+
+发布签名必须保持不变：自更新要求同包名、同签名、递增的 `versionCode`。本项目的签名
+keystore 不提交到 Git，必须单独备份；换签名会导致旧安装不能原地升级。
 
 ## 回退
 

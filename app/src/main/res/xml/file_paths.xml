@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 只交给系统安装器读取“设置 → 检查更新”下载的 APK；不暴露其他文件。 -->
+    <files-path
+        name="updates"
+        path="updates/" />
+</paths>

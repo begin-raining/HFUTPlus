@@ -41,13 +41,14 @@
 - AI 写操作：添加待办/改截止/完成待办，必须先确认再落库。
 - 学习通通知：授权通知使用权后，把系统推送转成待办（不登录、不读收件箱接口）。
 - 桌面小组件：今日课程、待办数量、逾期/余额提醒；背景与强调色跟随主题色和深浅模式。
+- 应用内更新：设置 → 版本与更新；读取公开 GitHub Release，校验 SHA-256、包名、versionCode 和签名后拉起系统安装器，覆盖安装保留本地数据。
 - 预留接口：`CampusCardGateway`、`LedgerGateway`、`AssistantGateway`、`DshBridgeGateway`。
 - 内置 **2026-2027 学年第一学期真实课表**：16 门课、30 个时间段，来自本人教务系统；首启由 `assets/timetable_2026_1.json` 解析导入。
 - 真实课表已核对：第 13 周与教务系统一致，作息时间（1-2 节 08:00-09:40 等）一致。
 
 ## 版本与回退
 
-- 当前源码版本：`v0.12.0`
+- 当前源码版本：`v0.13.0`
 - **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
 - 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
 - 回退源码：`git checkout v0.9.0`
@@ -94,6 +95,7 @@ app/src/main/java/com/hfutplus/companion/
   data/import/         JSON 课表解析器（后续 HTML/HAR 导入复用）
   data/repository/     仓库与未配置网关的空实现
   data/settings/       DataStore 设置
+  data/update/         GitHub Releases 检查、校验与系统安装
   feature/timetable/   课表模式
   feature/agenda/      日程模式
   feature/todo/        待做清单
@@ -126,6 +128,7 @@ tools/                 构建、安装、ADB 采集脚本
 - [AI 管家设计与隐私](docs/11-assistant.md)
 - [参考 HFUTBox 后的能力升级](docs/13-hfutbox-capabilities.md)
 - [主题配色、倒数日与考试信息来源](docs/14-theme-countdown-exams.md)
+- [应用内更新与数据保留](docs/15-in-app-updates.md)
 - [云运动模块与每周定时](docs/12-yun-run.md)
 
 ## 重要假设（需要你确认）

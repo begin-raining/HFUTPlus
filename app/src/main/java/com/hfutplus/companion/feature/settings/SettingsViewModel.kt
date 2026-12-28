@@ -14,8 +14,11 @@ import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.settings.SettingsRepository
+import com.hfutplus.companion.data.update.UpdateRepository
+import com.hfutplus.companion.data.update.UpdateState
 import com.hfutplus.companion.data.weather.WeatherRepository
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -28,9 +31,11 @@ class SettingsViewModel(
     private val campusCardRepository: CampusCardRepository,
     private val weatherRepository: WeatherRepository,
     private val assistantKeyStore: AssistantKeyStore,
+    private val updateRepository: UpdateRepository,
 ) : ViewModel() {
     val campusCardState = campusCardRepository.state
     val utilityState = campusCardRepository.utilityState
+    val updateState: StateFlow<UpdateState> = updateRepository.state
     private val _assistantPrimaryReady = kotlinx.coroutines.flow.MutableStateFlow(
         assistantKeyStore.hasKey(AssistantKeyStore.SLOT_PRIMARY),
     )
@@ -174,6 +179,14 @@ class SettingsViewModel(
         viewModelScope.launch { settingsRepository.setThemeAccent(accent) }
     }
 
+    fun checkForUpdates() = updateRepository.checkForUpdates()
+
+    fun downloadUpdate() = updateRepository.downloadUpdate()
+
+    fun installUpdate() = updateRepository.installUpdate()
+
+    fun resumeAfterInstallPermission() = updateRepository.resumeAfterInstallPermission()
+
     fun clearAllData(onDone: () -> Unit = {}) {
         viewModelScope.launch {
             courseRepository.clearAll()
@@ -192,6 +205,7 @@ class SettingsViewModel(
             campusCardRepository: CampusCardRepository,
             weatherRepository: WeatherRepository,
             assistantKeyStore: AssistantKeyStore,
+            updateRepository: UpdateRepository,
         ) = viewModelFactory {
             initializer {
                 SettingsViewModel(
@@ -201,6 +215,7 @@ class SettingsViewModel(
                     campusCardRepository,
                     weatherRepository,
                     assistantKeyStore,
+                    updateRepository,
                 )
             }
         }

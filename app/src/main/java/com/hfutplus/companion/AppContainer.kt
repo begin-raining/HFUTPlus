@@ -18,6 +18,7 @@ import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
 import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
 import com.hfutplus.companion.data.settings.SettingsRepository
+import com.hfutplus.companion.data.update.UpdateRepository
 import com.hfutplus.companion.data.weather.WeatherRepository
 import com.hfutplus.companion.data.yun.YunAccountStore
 import com.hfutplus.companion.data.yun.YunCredentialStore
@@ -48,6 +49,7 @@ class AppContainer(context: Context) {
     )
     val campusCardGateway: CampusCardGateway = campusCardRepository
     val weatherRepository = WeatherRepository(context.applicationContext, settingsRepository)
+    val updateRepository = UpdateRepository(context.applicationContext)
     val countdownStore = CountdownStore(context.applicationContext)
     val ledgerGateway: LedgerGateway = UnconfiguredLedgerGateway()
     val assistantKeyStore = AssistantKeyStore(context.applicationContext)

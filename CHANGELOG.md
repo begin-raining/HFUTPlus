@@ -2,6 +2,17 @@
 
 格式：SemVer（`MAJOR.MINOR.PATCH`），每个可安装版本对应一个 Git tag 和 `releases/vX.Y.Z/`。
 
+## v0.13.0 — 2026-12-28
+
+- 新增“设置 → 版本与更新”：手动检查 GitHub Releases，发现新版本后可下载并拉起系统安装器。
+- 更新包先校验 GitHub asset 的 SHA-256 与大小，再校验包名、versionCode 和 APK 签名；不满足则拒绝安装。
+- 下载只允许 GitHub 官方 HTTPS 域并逐跳校验重定向；没有内置任何 GitHub token。
+- 更新源为公开仓库 `begin-raining/HFUTPlus` 的 latest release；支持在 `UPDATE_REPO` 切换为独立公开更新仓库。
+- 新增 `REQUEST_INSTALL_PACKAGES`、FileProvider（`filesDir/updates/`）与“安装未知应用”授权返回后自动继续。
+- 覆盖安装保留 Room、DataStore、Keystore 中的课表、待办、主题、登录和绑定数据；不会先卸载旧版。
+- 参考 HFUTBox 的 GitHub Releases 更新流程，用 Kotlin/OkHttp/Compose 独立实现。
+- 新增版本比较、release 解析、APK 选取和下载域名白名单单元测试。
+
 ## v0.12.0 — 2026-12-28
 
 - 新增“外观 → 主题色”六套可选配色：晴空、翡翠湖、深海、鸢尾、海棠、落日；默认晴空。
