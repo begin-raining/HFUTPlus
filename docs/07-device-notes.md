@@ -7,7 +7,7 @@
 - 分辨率：1440 × 3168
 - 密度：640 dpi（约 360dp 宽）
 - 连接方式：USB 调试，`adb devices` 可见
-- 当前安装包：`com.hfutplus.companion` / 0.12.0
+- 当前安装包：`com.hfutplus.companion` / 0.13.0
 
 - 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证。
 
@@ -48,6 +48,12 @@
 - v0.13.0 下载/安装：vivo 安全守护提示未备案，勾选“已了解应用的风险检测结果”后点“继续安装”；随后系统通过 FileProvider 完成覆盖安装，版本变为 `0.13.0 / versionCode 17`，未卸载旧版。
 - v0.13.0 数据保留：覆盖安装后课表仍在、校园卡仍为已连接（余额随机刷新）、生活用水绑定仍在；测试前创建的倒数日“四六级考试”和测试待办“update－keep－20261228”在更新后均保留，验证后已删除；海棠主题也保留，最终恢复为晴空浅色。
 - v0.13.0 更新页自检：更新完成后再次“检查更新”显示“已是最新版本 v0.13.0”。
+- V2564A 跨大版本覆盖升级：原先为 v0.9.1（versionCode 12，2026-12-08 安装），2026-12-29 用 `adb install -r` 安装 v0.13.0（versionCode 17）。安装前核对旧 APK 与 v0.13.0 APK 的签名证书 SHA-256 均为 `048638f5f2c0120b312e4df611cc4ba7b1989d128232f014ccf190b424837d64`，未卸载旧版。
+- V2564A 升级前备份：`shared_prefs`、`databases`、`files`、`no_backup` 共约 48 KB（tar.gz），仅用于本次桌面回滚；注意其中的 Keystore 密文离开原机已不可解密。
+- V2564A 升级后数据保留：主用 DeepSeek Key 与备用 MiMo Key 仍显示“Key 已保存”，AI 管家实测发送“今天有什么课？”收到 DeepSeek 上下文回答；待办仍为 10 项未完成 / 16 项已完成。说明 v0.9.1 → v0.13.0 大版本覆盖升级保留了 Room、DataStore 与 Keystore 密文。
+- V2564A 升级后：校园卡显示未连接，其 `campus_card_secure.xml` 为空的 `<map />`（旧版本就未配置）；云运动为 0 个账号。这两项不是升级丢失。
+- V2564A 升级后自检：版本与更新页显示 `0.13.0（17）`，点击“检查更新”显示“已是最新版本 v0.13.0”。
+- 跨设备说明：Android Keystore 密钥不可导出；把 API Key/校园卡密码从一台手机原样拷到另一台手机无法解密。跨设备迁移需要单独的“导出（口令加密）→ 导入”功能，当前 v0.13.0 尚未实现。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
