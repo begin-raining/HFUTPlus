@@ -98,6 +98,11 @@ val ThemeAccent.palette: ThemePalette
 
 val LocalThemePalette = staticCompositionLocalOf { ThemeAccent.SKY.palette }
 
+/** 解析倒数日等本地保存的 #RRGGBB；格式异常时回退到默认主色。 */
+fun parseHexColor(hex: String, fallback: Color = Blue): Color = runCatching {
+    Color(android.graphics.Color.parseColor(hex))
+}.getOrDefault(fallback)
+
 private fun lightColors(accent: ThemeAccent): ColorScheme {
     val palette = accent.palette
     return lightColorScheme(

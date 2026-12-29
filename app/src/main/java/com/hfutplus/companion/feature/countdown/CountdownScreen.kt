@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hfutplus.companion.AppContainer
-import com.hfutplus.companion.core.design.Blue
+import com.hfutplus.companion.core.design.parseHexColor
 import com.hfutplus.companion.core.design.headerBrush
 import com.hfutplus.companion.data.countdown.CountdownItem
 import java.time.LocalDate
@@ -224,7 +224,7 @@ private fun CountdownCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val accent = parseColor(item.color)
+    val accent = parseHexColor(item.color)
     val date = runCatching { LocalDate.parse(item.date) }.getOrNull()
     Surface(
         modifier = Modifier
@@ -345,7 +345,7 @@ private fun CountdownEditorDialog(
                         Box(
                             modifier = Modifier
                                 .size(24.dp)
-                                .background(parseColor(c), CircleShape)
+                                .background(parseHexColor(c), CircleShape)
                                 .clickable { color = c },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -380,7 +380,3 @@ private fun daysUntil(item: CountdownItem, today: LocalDate): Long =
     runCatching {
         ChronoUnit.DAYS.between(today, LocalDate.parse(item.date))
     }.getOrDefault(0)
-
-private fun parseColor(hex: String): Color = runCatching {
-    Color(android.graphics.Color.parseColor(hex))
-}.getOrDefault(Blue)

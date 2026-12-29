@@ -8,6 +8,8 @@ import com.hfutplus.companion.core.model.CampusSchedule
 import com.hfutplus.companion.core.model.ScheduleEntry
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.util.TimeUtils
+import com.hfutplus.companion.data.countdown.CountdownItem
+import com.hfutplus.companion.data.countdown.CountdownStore
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.settings.SettingsRepository
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 
 data class AgendaUiState(
     val selectedDate: LocalDate = LocalDate.now(),
@@ -30,6 +33,10 @@ data class AgendaUiState(
     val overdueTodos: List<TodoItem> = emptyList(),
     val classDates: Set<LocalDate> = emptySet(),
     val todoDates: Set<LocalDate> = emptySet(),
+    val monthGridDates: List<LocalDate> = emptyList(),
+    val monthClassDates: Set<LocalDate> = emptySet(),
+    val countdownDates: Set<LocalDate> = emptySet(),
+    val countdowns: List<CountdownItem> = emptyList(),
     val isLoading: Boolean = true,
 )
 
@@ -37,6 +44,7 @@ class AgendaViewModel(
     courseRepository: CourseRepository,
     private val todoRepository: TodoRepository,
     settingsRepository: SettingsRepository,
+    private val countdownStore: CountdownStore,
 ) : ViewModel() {
     private val selectedDate = MutableStateFlow(LocalDate.now())
 
@@ -45,7 +53,8 @@ class AgendaViewModel(
         todoRepository.todos,
         settingsRepository.settings,
         selectedDate,
-    ) { sessions, todos, settings, date ->
+        countdownStore.items,
+    ) { sessions, todos, settings, date, countdowns ->
         val week = TimeUtils.weekOfDate(settings.semesterStart, date)
         val weekDates = TimeUtils.weekDates(settings.semesterStart, week)
         val activeSessions = sessions.filter { it.weeks.isActive(week) }
@@ -62,6 +71,21 @@ class AgendaViewModel(
             dayDate.takeIf { activeSessions.any { session -> session.dayOfWeek == index + 1 } }
         }.toSet()
 
+        val gridDates = monthGridDates(YearMonth.from(date))
+        val monthClassDates = gridDates.filter { gridDate ->
+            if (gridDate < settings.semesterStart) {
+                false
+            } else {
+                val week = TimeUtils.weekOfDate(settings.semesterStart, gridDate)
+                week in 1..settings.totalWeeks && sessions.any { session ->
+                    session.dayOfWeek == gridDate.dayOfWeek.value && session.weeks.isActive(week)
+                }
+            }
+        }.toSet()
+        val countdownDates = countdowns.mapNotNull { item ->
+            TimeUtils.parseIsoOrNull(item.date)
+        }.toSet()
+
         AgendaUiState(
             selectedDate = date,
             today = LocalDate.now(),
@@ -76,6 +100,10 @@ class AgendaViewModel(
             },
             classDates = classDates,
             todoDates = todos.mapNotNull { it.dueDate }.toSet(),
+            monthGridDates = gridDates,
+            monthClassDates = monthClassDates,
+            countdownDates = countdownDates,
+            countdowns = countdowns,
             isLoading = false,
         )
     }.stateIn(
@@ -96,6 +124,10 @@ class AgendaViewModel(
         selectedDate.value = selectedDate.value.plusWeeks(delta)
     }
 
+    fun shiftMonth(delta: Long) {
+        selectedDate.value = shiftMonthKeepingDay(selectedDate.value, delta)
+    }
+
     fun goToday() {
         selectedDate.value = LocalDate.now()
     }
@@ -109,9 +141,15 @@ class AgendaViewModel(
             courseRepository: CourseRepository,
             todoRepository: TodoRepository,
             settingsRepository: SettingsRepository,
+            countdownStore: CountdownStore,
         ) = viewModelFactory {
             initializer {
-                AgendaViewModel(courseRepository, todoRepository, settingsRepository)
+                AgendaViewModel(
+                    courseRepository,
+                    todoRepository,
+                    settingsRepository,
+                    countdownStore,
+                )
             }
         }
     }

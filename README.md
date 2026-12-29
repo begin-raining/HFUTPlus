@@ -14,6 +14,12 @@
 |---|---|
 | ![待做](docs/images/app-todo.png) | ![第 1 周](docs/images/app-week1.png) |
 
+## 日程月历
+
+“日程 → 月历”可以按整月查看课程、待办和倒数日，点日期查看当天事项与还剩天数。
+
+![日程月历](docs/images/agenda-month.png)
+
 ## 六套主题色
 
 | 浅色 | 深色 |
@@ -27,7 +33,7 @@
 - Kotlin + Jetpack Compose + Material 3，Android 8.0+（minSdk 26）。
 - 主入口：**课表 / 日程 / 待做 / 跑步 / 管家 / 我的**（底部导航）。
 - 课表网格：周切换、当前周、7 天、12 节、课程块、课程详情底部弹层。
-- 日程：周日期条、当天课程时间线、当天待办、逾期待办。
+- 日程：周日期条、当天课程时间线、当天待办、逾期待办；支持“月历”视图，按日期查看任务/倒数日并显示还剩几天。
 - 待办：增删改查、优先级、截止日期、完成状态、筛选。
 - 设置：学期名称/第 1 周日期/总周数、外观（浅色/深色/跟随系统 + 晴空/翡翠湖/深海/鸢尾/海棠/落日六套主题色）、校园卡余额自动读取与阈值、清空本地数据。
 - 慧新易校：学号/密码登录后自动读取余额；6 小时后台刷新 + 打开应用刷新；账号密码用 Android Keystore 加密。
@@ -48,7 +54,7 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.13.0`
+- 当前源码版本：`v0.14.0`
 - **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
 - 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
 - 回退源码：`git checkout v0.9.0`
@@ -129,6 +135,7 @@ tools/                 构建、安装、ADB 采集脚本
 - [参考 HFUTBox 后的能力升级](docs/13-hfutbox-capabilities.md)
 - [主题配色、倒数日与考试信息来源](docs/14-theme-countdown-exams.md)
 - [应用内更新与数据保留](docs/15-in-app-updates.md)
+- [日程月历视图](docs/16-month-calendar.md)
 - [云运动模块与每周定时](docs/12-yun-run.md)
 
 ## 重要假设（需要你确认）
