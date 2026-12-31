@@ -113,6 +113,7 @@ fun AgendaScreen(
                 onNextMonth = { viewModel.shiftMonth(1) },
                 onToday = viewModel::goToday,
                 onToggleMonth = { monthMode = !monthMode },
+                onOpenTodos = onOpenTodos,
             )
             if (monthMode) {
                 MonthAgendaContent(
@@ -168,7 +169,7 @@ private fun DayAgendaContent(
             item {
                 EmptyState(
                     title = "这一天没有课",
-                    message = "可以切换到待做清单，安排自习或处理作业。",
+                    message = "可以打开待办清单，安排自习或处理作业。",
                     icon = Icons.Rounded.EventBusy,
                 )
             }
@@ -192,7 +193,7 @@ private fun DayAgendaContent(
             item {
                 EmptyState(
                     title = "今天没有待办",
-                    message = "在“待做”里添加作业、考试或生活事项。",
+                    message = "在“待办”里添加作业、考试或生活事项。",
                     icon = Icons.Rounded.NotificationsNone,
                 )
             }
@@ -269,7 +270,7 @@ private fun MonthAgendaContent(
             item {
                 EmptyState(
                     title = "这一天没有待办或倒数日",
-                    message = "点选有圆点的日期查看当天事项；也可以在待做里添加任务。",
+                    message = "点选有圆点的日期查看当天事项；也可以在待办里添加任务。",
                     icon = Icons.Rounded.NotificationsNone,
                 )
             }
@@ -308,13 +309,13 @@ private fun MonthAgendaContent(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onOpenTodos) { Text("查看待做") }
+                    TextButton(onClick = onOpenTodos) { Text("查看待办") }
                 }
             }
         }
         item {
             Text(
-                text = "点击日期查看当天事项。无截止日期的待办只在“待做”页显示。",
+                text = "点击日期查看当天事项。无截止日期的待办只在“待办”页显示。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
@@ -392,6 +393,7 @@ private fun AgendaHeader(
     onNextMonth: () -> Unit,
     onToday: () -> Unit,
     onToggleMonth: () -> Unit,
+    onOpenTodos: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -416,12 +418,15 @@ private fun AgendaHeader(
                         }",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 TextButton(onClick = onToday) { Text("今天") }
                 TextButton(onClick = onToggleMonth) {
                     Text(if (monthMode) "日视图" else "月历")
                 }
+                TextButton(onClick = onOpenTodos) { Text("待办") }
             }
             if (monthMode) {
                 val month = YearMonth.from(state.selectedDate)

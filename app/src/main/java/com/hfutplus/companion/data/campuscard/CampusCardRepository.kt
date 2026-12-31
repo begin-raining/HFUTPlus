@@ -11,6 +11,7 @@ import com.hfutplus.companion.data.local.BillDao
 import com.hfutplus.companion.data.local.BillEntity
 import com.hfutplus.companion.data.local.toDomain
 import com.hfutplus.companion.data.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -132,6 +133,35 @@ class CampusCardRepository(
                 isSyncing = false,
                 error = error.userMessage(),
             )
+        }
+    }
+
+    /**
+     * 读取一批属于当前已连接校园卡的动态付款码。
+     *
+     * 不写入数据库或偏好设置；返回值只应交给当前付款码页面，在页面离开或应用退到
+     * 后台后由页面状态丢弃。
+     */
+    suspend fun fetchPaymentCodes(): Result<CampusPaymentCodeBatch> = mutex.withLock {
+        val credentials = store.loadCredentials()
+            ?: return@withLock Result.failure(CampusCardApiException("还没有连接慧新易校"))
+        try {
+            Result.success(
+                run {
+                    var session = currentSession(credentials)
+                    try {
+                        api.fetchPaymentCodeBatch(session)
+                    } catch (auth: CampusCardAuthException) {
+                        session = api.login(credentials.username, credentials.password)
+                        store.saveSession(session)
+                        api.fetchPaymentCodeBatch(session)
+                    }
+                },
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Result.failure(error)
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material3.AlertDialog
@@ -59,7 +61,10 @@ import com.hfutplus.companion.core.util.TimeUtils
 import java.time.LocalDate
 
 @Composable
-fun TodoScreen(container: AppContainer) {
+fun TodoScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+) {
     val viewModel: TodoViewModel = viewModel(
         factory = TodoViewModel.factory(container.todoRepository),
     )
@@ -69,7 +74,7 @@ fun TodoScreen(container: AppContainer) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TodoHeader(state)
+            TodoHeader(state = state, onBack = onBack)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -114,6 +119,7 @@ fun TodoScreen(container: AppContainer) {
             onClick = { showAddDialog = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(20.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -153,35 +159,48 @@ fun TodoScreen(container: AppContainer) {
 }
 
 @Composable
-private fun TodoHeader(state: TodoUiState) {
+private fun TodoHeader(
+    state: TodoUiState,
+    onBack: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(headerBrush()),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(top = 12.dp, bottom = 8.dp),
+                .padding(horizontal = 8.dp)
+                .padding(top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "待办事项",
-                style = MaterialTheme.typography.displaySmall,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp),
+            ) {
                 Text(
-                    text = "${state.openCount} 项未完成",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "待办事项",
+                    style = MaterialTheme.typography.headlineMedium,
                 )
-                if (state.doneCount > 0) {
-                    Spacer(Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "· ${state.doneCount} 项已完成",
+                        text = "${state.openCount} 项未完成",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (state.doneCount > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "· ${state.doneCount} 项已完成",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        (application as HFUTPlusApplication).container.updateRepository.checkForUpdatesIfDue()
         WidgetUpdateScheduler.updateNow(this)
         CampusCardSyncScheduler.syncNow(this)
         WeatherSyncScheduler.syncNow(this)

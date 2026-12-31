@@ -9,14 +9,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDateTime
@@ -240,6 +244,46 @@ class CampusCardApi(
             ).let(::parseQueryCard)
         }
         fallback.getOrElse { throw primary.exceptionOrNull() ?: it }
+    }
+
+    /**
+     * 为本人校园卡获取一批动态付款码。服务端一次返回多个 20 位码，由客户端轮换展示；
+     * 这里只读取，不缓存、不打印明文码。
+     */
+    suspend fun fetchPaymentCodeBatch(session: CampusCardSession): CampusPaymentCodeBatch =
+        withContext(Dispatchers.IO) {
+            val account = fetchCardAccount(session)
+            val encoded = URLEncoder.encode(account, Charsets.UTF_8.name())
+            val body = getWithBearer(
+                "/berserker-app/ykt/tsm/batchGetBarCodeGet" +
+                    "?account=$encoded&payacc=$encoded&paytype=$CAMPUS_PAYMENT_PAYTYPE",
+                session,
+            )
+            parsePaymentCodeBatch(body, System.currentTimeMillis())
+        }
+
+    private fun fetchCardAccount(session: CampusCardSession): String {
+        val body = getWithBearer("/berserker-app/ykt/tsm/getCampusCards", session)
+        val root = runCatching { parserJson.parseToJsonElement(body).jsonObject }
+            .getOrElse { throw CampusCardApiException("校园卡账户响应无法解析") }
+        val code = root["code"]?.jsonPrimitive?.intOrNull
+        val success = root["success"]?.jsonPrimitive?.booleanOrNull
+        val message = root["msg"]?.jsonPrimitive?.contentOrNull
+        if (code == 401) throw CampusCardAuthException("校园卡会话已过期")
+        if (success == false || (code != null && code != 200 && code != 0)) {
+            throw CampusCardApiException(message ?: "校园卡账户查询失败（${code ?: "未知错误"}）")
+        }
+        val data = root["data"] ?: throw CampusCardApiException("校园卡账户响应缺少 data")
+        val card = when (data) {
+            is JsonArray -> data.firstOrNull()?.jsonObject
+            is JsonObject -> data["card"]?.jsonArray?.firstOrNull()?.jsonObject
+                ?: data.takeIf { it["account"] != null }
+            else -> null
+        } ?: throw CampusCardApiException("未找到可用的校园卡账户")
+        return card["account"]?.jsonPrimitive?.contentOrNull
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: throw CampusCardApiException("校园卡账户缺少 account")
     }
 
     private fun getWithBearer(path: String, session: CampusCardSession): String {
@@ -593,6 +637,64 @@ class CampusCardApi(
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .build()
+
+        internal fun parsePaymentCodeBatch(
+            body: String,
+            fetchedAtMillis: Long,
+        ): CampusPaymentCodeBatch {
+            val root = runCatching { parserJson.parseToJsonElement(body).jsonObject }
+                .getOrElse { throw CampusCardApiException("付款码响应无法解析") }
+            val outerCode = root["code"]?.let { element ->
+                runCatching { element.jsonPrimitive.intOrNull }.getOrNull()
+            }
+            val outerSuccess = root["success"]?.let { element ->
+                runCatching { element.jsonPrimitive.booleanOrNull }.getOrNull()
+            }
+            val outerMessage = root["msg"]?.let { element ->
+                runCatching { element.jsonPrimitive.contentOrNull }.getOrNull()
+            }
+            if (outerCode == 401) throw CampusCardAuthException("校园卡会话已过期")
+            if (outerSuccess == false || (outerCode != null && outerCode != 200 && outerCode != 0)) {
+                throw CampusCardApiException(
+                    outerMessage ?: "付款码获取失败（${outerCode ?: "未知错误"}）",
+                )
+            }
+
+            val payload = (root["data"] as? JsonObject) ?: root
+            val retcode = payload["retcode"]?.let { element ->
+                runCatching { element.jsonPrimitive.contentOrNull }.getOrNull()
+            }
+            val message = listOf("errmsg", "msg", "message")
+                .firstNotNullOfOrNull { key ->
+                    payload[key]?.let { element ->
+                        runCatching { element.jsonPrimitive.contentOrNull }.getOrNull()
+                    }
+                }
+            if (retcode == "401") throw CampusCardAuthException("校园卡会话已过期")
+            if (retcode != null && retcode != "0" && retcode != "200") {
+                throw CampusCardApiException(message ?: "付款码获取失败（retcode=$retcode）")
+            }
+
+            val array = (payload["barcode"] as? JsonArray)
+                ?: (payload["barcodes"] as? JsonArray)
+            val codes = array.orEmpty().mapNotNull { element ->
+                runCatching { element.jsonPrimitive.contentOrNull }
+                    .getOrNull()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            }
+            if (codes.isEmpty()) {
+                throw CampusCardApiException(message ?: "未获取到动态付款码")
+            }
+            val expires = payload["expires"]?.let { element ->
+                runCatching { element.jsonPrimitive.contentOrNull?.toLongOrNull() }.getOrNull()
+            } ?: 0L
+            return CampusPaymentCodeBatch(
+                codes = codes,
+                expiresSeconds = expires.coerceAtLeast(0L),
+                fetchedAtMillis = fetchedAtMillis,
+            )
+        }
 
         internal fun parseQueryCard(body: String): CampusCardSnapshot {
             val dto = runCatching {

@@ -43,11 +43,30 @@ class UpdateRepository(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val installInProgress = AtomicBoolean(false)
+    private val checkPrefs = appContext.getSharedPreferences("update_check", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private val updatesDir: File
         get() = File(appContext.filesDir, "updates")
+
+    /**
+     * 自动检测入口：应用启动或回到前台时调用，同一时间窗口内只检查一次。
+     * 这里只负责“发现新版本”，下载和安装仍需用户在“版本与更新”里确认。
+     */
+    fun checkForUpdatesIfDue(intervalMillis: Long = AUTO_CHECK_INTERVAL_MS) {
+        val current = _state.value
+        if (current is UpdateState.Checking ||
+            current is UpdateState.Downloading ||
+            current is UpdateState.Verifying
+        ) {
+            return
+        }
+        val now = System.currentTimeMillis()
+        val last = checkPrefs.getLong(KEY_LAST_CHECK, 0L)
+        if (last > 0L && now - last in 0 until intervalMillis) return
+        checkForUpdates()
+    }
 
     fun checkForUpdates() {
         val current = _state.value
@@ -57,6 +76,7 @@ class UpdateRepository(
         ) {
             return
         }
+        checkPrefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
         _state.value = UpdateState.Checking
         scope.launch {
             try {
@@ -272,5 +292,10 @@ class UpdateRepository(
         is UnknownHostException -> "无法解析 GitHub 域名，请检查网络后重试"
         is IOException -> "网络连接失败，请检查网络或手机 VPN 后重试"
         else -> "更新失败，请稍后重试"
+    }
+
+    private companion object {
+        const val KEY_LAST_CHECK = "last_check_epoch_millis"
+        const val AUTO_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L
     }
 }

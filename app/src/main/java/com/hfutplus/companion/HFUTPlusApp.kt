@@ -1,13 +1,20 @@
 package com.hfutplus.companion
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.DirectionsRun
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -21,16 +28,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.hfutplus.companion.core.model.UtilityKind
+import com.hfutplus.companion.data.update.UpdateState
 import com.hfutplus.companion.feature.agenda.AgendaScreen
 import com.hfutplus.companion.feature.assistant.AssistantScreen
 import com.hfutplus.companion.feature.bills.BillsScreen
+import com.hfutplus.companion.feature.campuscard.PaymentCodeScreen
 import com.hfutplus.companion.feature.countdown.CountdownScreen
-import com.hfutplus.companion.core.model.UtilityKind
+import com.hfutplus.companion.feature.home.HomeScreen
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
@@ -43,9 +54,9 @@ private enum class Dest(
     val label: String,
     val icon: ImageVector,
 ) {
+    HOME("home", "首页", Icons.Rounded.Home),
     TIMETABLE("timetable", "课表", Icons.Rounded.CalendarMonth),
     AGENDA("agenda", "日程", Icons.Rounded.ViewAgenda),
-    TODO("todo", "待做", Icons.Rounded.Checklist),
     YUN("yun", "跑步", Icons.Rounded.DirectionsRun),
     ASSISTANT("assistant", "管家", Icons.Rounded.AutoAwesome),
     SETTINGS("settings", "我的", Icons.Rounded.Person),
@@ -59,7 +70,24 @@ fun HFUTPlusApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val fullScreen = currentRoute == "bills" || currentRoute == "countdown" ||
+        currentRoute == "todo" || currentRoute == "payment-code" ||
         currentRoute?.startsWith("recharge") == true
+    val updateState by container.updateRepository.state.collectAsStateWithLifecycle()
+    val hasUpdateNotice = updateState is UpdateState.Available ||
+        updateState is UpdateState.Downloading ||
+        updateState is UpdateState.Verifying ||
+        updateState is UpdateState.ReadyToInstall ||
+        updateState is UpdateState.NeedsInstallPermission
+    fun openTab(route: String) {
+        if (navController.currentBackStackEntry?.destination?.route == route) return
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -71,20 +99,20 @@ fun HFUTPlusApp() {
                 Dest.entries.forEach { destination ->
                     NavigationBarItem(
                         selected = currentRoute == destination.route,
-                        onClick = {
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { openTab(destination.route) },
                         icon = {
-                            Icon(
-                                imageVector = destination.icon,
-                                contentDescription = destination.label,
-                            )
+                            BadgedBox(
+                                badge = {
+                                    if (destination == Dest.SETTINGS && hasUpdateNotice) {
+                                        Badge()
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = destination.label,
+                                )
+                            }
                         },
                         label = { Text(destination.label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -99,25 +127,65 @@ fun HFUTPlusApp() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Dest.TIMETABLE.route,
+            startDestination = Dest.HOME.route,
             modifier = Modifier.padding(
                 bottom = if (fullScreen) 0.dp else innerPadding.calculateBottomPadding(),
             ),
+            enterTransition = {
+                fadeIn(animationSpec = tween(220)) +
+                    slideInVertically(
+                        animationSpec = tween(260),
+                        initialOffsetY = { it / 18 },
+                    )
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(150))
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(220)) +
+                    slideInVertically(
+                        animationSpec = tween(260),
+                        initialOffsetY = { -it / 18 },
+                    )
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(150)) +
+                    slideOutVertically(
+                        animationSpec = tween(220),
+                        targetOffsetY = { it / 18 },
+                    )
+            },
         ) {
+            composable(Dest.HOME.route) {
+                HomeScreen(
+                    container = container,
+                    onOpenTimetable = { openTab(Dest.TIMETABLE.route) },
+                    onOpenAgenda = { openTab(Dest.AGENDA.route) },
+                    onOpenTodos = { navController.navigate("todo") },
+                    onOpenAssistant = { openTab(Dest.ASSISTANT.route) },
+                    onOpenSettings = { openTab(Dest.SETTINGS.route) },
+                    onOpenBills = { navController.navigate("bills") },
+                    onOpenCountdown = { navController.navigate("countdown") },
+                    onOpenPaymentCode = { navController.navigate("payment-code") },
+                )
+            }
             composable(Dest.TIMETABLE.route) {
                 TimetableScreen(
                     container = container,
-                    onOpenSettings = { navController.navigate(Dest.SETTINGS.route) },
+                    onOpenSettings = { openTab(Dest.SETTINGS.route) },
                 )
             }
             composable(Dest.AGENDA.route) {
                 AgendaScreen(
                     container = container,
-                    onOpenTodos = { navController.navigate(Dest.TODO.route) },
+                    onOpenTodos = { navController.navigate("todo") },
                 )
             }
-            composable(Dest.TODO.route) {
-                TodoScreen(container = container)
+            composable("todo") {
+                TodoScreen(
+                    container = container,
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Dest.YUN.route) {
                 YunRunScreen(container = container)
@@ -125,7 +193,7 @@ fun HFUTPlusApp() {
             composable(Dest.ASSISTANT.route) {
                 AssistantScreen(
                     container = container,
-                    onOpenAssistantSettings = { navController.navigate(Dest.SETTINGS.route) },
+                    onOpenAssistantSettings = { openTab(Dest.SETTINGS.route) },
                 )
             }
             composable(Dest.SETTINGS.route) {
@@ -137,6 +205,7 @@ fun HFUTPlusApp() {
                         navController.navigate("recharge-utility/${kind.name}")
                     },
                     onOpenCountdown = { navController.navigate("countdown") },
+                    onOpenPaymentCode = { navController.navigate("payment-code") },
                 )
             }
             composable("bills") {
@@ -149,6 +218,13 @@ fun HFUTPlusApp() {
                 CountdownScreen(
                     container = container,
                     onBack = { navController.popBackStack() },
+                )
+            }
+            composable("payment-code") {
+                PaymentCodeScreen(
+                    container = container,
+                    onBack = { navController.popBackStack() },
+                    onOpenSettings = { openTab(Dest.SETTINGS.route) },
                 )
             }
             composable("recharge-utility/{kind}") { entry ->

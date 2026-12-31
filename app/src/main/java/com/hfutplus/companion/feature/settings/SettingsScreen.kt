@@ -126,6 +126,7 @@ fun SettingsScreen(
     onOpenRecharge: (Int) -> Unit,
     onOpenUtilityRecharge: (UtilityKind) -> Unit,
     onOpenCountdown: () -> Unit,
+    onOpenPaymentCode: () -> Unit,
 ) {
     val viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -295,6 +296,7 @@ fun SettingsScreen(
                     }
                 },
                 onOpenRecharge = { showAlipayGuide = true },
+                onOpenPaymentCode = onOpenPaymentCode,
             )
         }
         item {
@@ -1253,6 +1255,7 @@ private fun CampusCardSection(
     onDisconnect: () -> Unit,
     onToggleNotify: (Boolean) -> Unit,
     onOpenRecharge: () -> Unit,
+    onOpenPaymentCode: () -> Unit,
 ) {
     val low = settings.campusCardBalance != null &&
         settings.campusCardBalance < settings.campusCardThreshold
@@ -1340,6 +1343,9 @@ private fun CampusCardSection(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (sync.isConfigured) {
+                TextButton(onClick = onOpenPaymentCode) { Text("付款码") }
+            }
             TextButton(onClick = onOpenRecharge) { Text("去充值") }
             if (sync.isConfigured) {
                 TextButton(onClick = onDisconnect) { Text("断开连接") }
