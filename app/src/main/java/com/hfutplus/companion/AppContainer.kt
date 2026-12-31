@@ -17,6 +17,7 @@ import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
 import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
+import com.hfutplus.companion.data.settings.OnboardingStore
 import com.hfutplus.companion.data.settings.SettingsRepository
 import com.hfutplus.companion.data.update.UpdateRepository
 import com.hfutplus.companion.data.weather.WeatherRepository
@@ -27,6 +28,7 @@ import com.hfutplus.companion.data.yun.YunRepository
 import com.hfutplus.companion.data.yun.YunRouteStore
 import com.hfutplus.companion.data.yun.YunSettingsRepository
 import com.hfutplus.companion.feature.agenda.AgendaSectionRequestStore
+import com.hfutplus.companion.feature.settings.SettingsFocusRequestStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,10 +41,12 @@ import kotlinx.coroutines.launch
  */
 class AppContainer(context: Context) {
     val database: AppDatabase = AppDatabase.get(context)
+    val onboardingStore = OnboardingStore(context.applicationContext)
     val settingsRepository = SettingsRepository(context)
     val courseRepository = CourseRepository(database.courseDao())
     val todoRepository = TodoRepository(database.todoDao())
     val agendaSectionRequestStore = AgendaSectionRequestStore()
+    val settingsFocusRequestStore = SettingsFocusRequestStore()
 
     val campusCardRepository = CampusCardRepository(
         context.applicationContext,

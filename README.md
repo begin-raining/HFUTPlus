@@ -37,6 +37,7 @@
 - 日程：日历 / 待办 / 收集箱三段；日历含周日期条、当天课程时间线、当天待办、逾期待办，支持“月历”视图，按日期查看任务/倒数日并显示还剩几天。首页待办快捷服务会直接打开待办分区。
 - 待办：增删改查、优先级、截止日期、完成状态、筛选；点条目进入编辑，可在编辑里切换“待办 / 收集箱”。
 - 收集箱：独立的随手记列表，输入后点 + 即保存；不安排时间，不进入日历/首页待办/AI 上下文；需要时可转为待办。旧版本的所有待办（包括没有日期的）升级后仍在待办。
+- 新手引导（v0.17.0）：首次启动介绍非官方、本地优先和权限边界；随后 4 步账号设置指南（学期 / 校园卡 / 通知 / 可选 AI Key），每步可跳过、可回退，状态实时；设置页“设置状态”集中显示学期、慧新易校、云运动账号数、AI Key、通知权限和学习通通知读取。
 - 设置：学期名称/第 1 周日期/总周数、外观（浅色/深色/跟随系统 + 晴空/翡翠湖/深海/鸢尾/海棠/落日六套主题色）、校园卡余额自动读取与阈值、清空本地数据。
 - 慧新易校：学号/密码登录后自动读取余额；6 小时后台刷新 + 打开应用刷新；账号密码用 Android Keystore 加密。
 - 低余额通知：校园卡/电费/水控低于阈值时发系统通知，每天最多一次，可在设置页开关并引导通知权限。
@@ -57,7 +58,7 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.16.0`
+- 当前源码版本：`v0.17.0`
 - **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
 - 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
 - 回退源码：`git checkout v0.9.0`
@@ -104,12 +105,16 @@ app/src/main/java/com/hfutplus/companion/
   data/local/          Room 实体、DAO、数据库、首启导入
   data/import/         JSON 课表解析器（后续 HTML/HAR 导入复用）
   data/repository/     仓库与未配置网关的空实现
-  data/settings/       DataStore 设置
+  data/settings/       DataStore 设置、引导状态
+  data/yun/            云运动账号、Token、日志与路线存储
   data/update/         GitHub Releases 检查、校验与系统安装
   feature/home/        首页
+  feature/onboarding/  首次引导与账号设置指南
   feature/timetable/   课表模式
   feature/agenda/      日程模式
   feature/todo/        待办与收集箱（嵌在日程 Tab）
+  feature/yun/         云运动助手
+  feature/assistant/   AI 管家
   feature/campuscard/  动态付款码页面
   feature/settings/    我的/设置
   widget/              Glance 桌面小组件 + WorkManager
@@ -122,8 +127,8 @@ tools/                 构建、安装、ADB 采集脚本
 1. 手机打开 USB 调试，连接电脑并允许 RSA。
 2. 运行 `tools\check-env.ps1` 确认设备在线。
 3. 运行 `tools\install-debug.ps1` 安装并启动，自动截图到 `captures/`。
-4. 首次启动应看到首页；课表当前周由学期开始日期计算（默认学期从 2026-09-07 开始）。
-5. 切到“课表”“日程”“我的”；从首页“待办”快捷服务会直接进入日程的待办分区，日程页可切换日历 / 待办 / 收集箱。
+4. 首次启动先看到 4 页引导（可跳过）；点“开始设置”进入学期 / 校园卡 / 通知 / AI Key 四步设置指南，再进入首页。课表当前周由学期开始日期计算（默认学期从 2026-09-07 开始）。
+5. 切到“课表”“日程”“我的”；“我的”顶部“设置状态”可看到学期、校园卡、云运动、AI Key、通知权限、学习通通知读取的状态，并可重看设置指南/新手引导；从首页“待办”快捷服务会直接进入日程的待办分区，日程页可切换日历 / 待办 / 收集箱。
 6. 长按桌面空白 → 小组件 → 找到“HFUT+ 助手”的“今日课表”。
 
 ## 文档
@@ -146,6 +151,7 @@ tools/                 构建、安装、ADB 采集脚本
 - [校园卡付款码（在线动态码）](docs/18-campus-payment-code.md)
 - [2026-12-31 需求盘点与待办进度](docs/19-pending-backlog.md)
 - [日程、待办、收集箱整合（Room v3）](docs/20-agenda-todo-inbox.md)
+- [新手引导与账号设置指南](docs/21-onboarding-and-setup.md)
 - [云运动模块与每周定时](docs/12-yun-run.md)
 
 ## 重要假设（需要你确认）

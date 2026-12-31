@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -127,6 +129,8 @@ fun SettingsScreen(
     onOpenUtilityRecharge: (UtilityKind) -> Unit,
     onOpenCountdown: () -> Unit,
     onOpenPaymentCode: () -> Unit,
+    onOpenOnboarding: () -> Unit,
+    onOpenSetupGuide: () -> Unit,
 ) {
     val viewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModel.factory(
@@ -150,6 +154,16 @@ fun SettingsScreen(
     val countdowns by container.countdownStore.items.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val listState = rememberLazyListState()
+    val focusRequest by container.settingsFocusRequestStore.request.collectAsStateWithLifecycle()
+    var notificationAllowed by remember { mutableStateOf(appNotificationsAllowed(context)) }
+    var studyListenerAllowed by remember {
+        mutableStateOf(
+            NotificationManagerCompat.getEnabledListenerPackages(context)
+                .contains(context.packageName),
+        )
+    }
+    var yunAccountCount by remember { mutableStateOf(container.yunAccountStore.list().size) }
     var showSemesterDialog by remember { mutableStateOf(false) }
     var showBalanceDialog by remember { mutableStateOf(false) }
     var showCampusLoginDialog by remember { mutableStateOf(false) }
@@ -168,16 +182,27 @@ fun SettingsScreen(
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.resumeAfterInstallPermission()
+            notificationAllowed = appNotificationsAllowed(context)
+            studyListenerAllowed = NotificationManagerCompat.getEnabledListenerPackages(context)
+                .contains(context.packageName)
+            yunAccountCount = container.yunAccountStore.list().size
         }
+    }
+    LaunchedEffect(focusRequest) {
+        val focus = focusRequest ?: return@LaunchedEffect
+        listState.animateScrollToItem(focus.section.ordinal)
+        container.settingsFocusRequestStore.consume(focus)
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) pendingNotificationAction?.invoke()
         pendingNotificationAction = null
+        notificationAllowed = appNotificationsAllowed(context)
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
@@ -189,315 +214,344 @@ fun SettingsScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Column {
-                Text(
-                    text = "我的",
-                    style = MaterialTheme.typography.displaySmall,
-                )
-                Text(
-                    text = "本地优先 · 非官方客户端",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        item { ProfileCard(settings) }
-        item {
-            SettingsCard(title = "外观", icon = Icons.Rounded.Palette) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = settings.themeMode == mode,
-                            onClick = { viewModel.setThemeMode(mode) },
-                            label = { Text(mode.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                        )
-                    }
-                }
-                Text(
-                    text = "默认浅色，贴近 HFUT+ 小程序的观感；也可以跟随系统或固定深色。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "主题色",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = settings.themeAccent.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                ThemeAccentSwatches(
-                    selected = settings.themeAccent,
-                    onSelect = viewModel::setThemeAccent,
-                )
-                Text(
-                    text = "主题色会同步主色、顶部渐变与背景；课程卡颜色不变。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-        item {
-            SettingsCard(
-                title = "学期设置",
-                icon = Icons.Rounded.School,
-                action = {
-                    TextButton(onClick = { showSemesterDialog = true }) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("编辑")
-                    }
-                },
-            ) {
-                SettingRow("学期", settings.semesterName)
-                SettingRow("第 1 周开始", TimeUtils.formatIso(settings.semesterStart))
-                SettingRow("总周数", "${settings.totalWeeks} 周")
-                Text(
-                    text = "第 1 周日期决定“当前周”和每日课程日期。换学期时先改这里。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-        item {
-            CampusCardSection(
-                settings = settings,
-                sync = campusCardState,
-                onManualEdit = { showBalanceDialog = true },
-                onConnect = { showCampusLoginDialog = true },
-                onRefresh = viewModel::refreshCampusCard,
-                onDisconnect = viewModel::disconnectCampusCard,
-                onToggleNotify = { enabled ->
-                    val needsPermission = enabled &&
-                        Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.POST_NOTIFICATIONS,
-                        ) != PackageManager.PERMISSION_GRANTED
-                    if (needsPermission) {
-                        pendingNotificationAction = { viewModel.setCampusNotifyEnabled(true) }
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        viewModel.setCampusNotifyEnabled(enabled)
-                    }
-                },
-                onOpenRecharge = { showAlipayGuide = true },
-                onOpenPaymentCode = onOpenPaymentCode,
-            )
-        }
-        item {
-            UtilitySection(
-                state = utilityState,
-                onRefresh = viewModel::refreshUtilities,
-                onRecharge = onOpenUtilityRecharge,
-                onEditThreshold = { editingUtility = it },
-                onEditSettings = { showUtilitySettings = true },
-            )
-        }
-        item {
-            BillsSection(
-                count = bills.size,
-                onOpen = onOpenBills,
-            )
-        }
-        item {
-            CountdownSection(
-                countdowns = countdowns,
-                onOpen = onOpenCountdown,
-            )
-        }
-        item {
-            WeatherSection(
-                weather = weather,
-                enabled = settings.weatherNotifyEnabled,
-                onToggle = { enabled ->
-                    val needsPermission = enabled &&
-                        Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.POST_NOTIFICATIONS,
-                        ) != PackageManager.PERMISSION_GRANTED
-                    if (needsPermission) {
-                        pendingNotificationAction = { viewModel.setWeatherNotifyEnabled(true) }
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        viewModel.setWeatherNotifyEnabled(enabled)
-                    }
-                },
-            )
-        }
-        item {
-            val keyReady = assistantPrimaryReady || assistantFallbackReady
-            SettingsCard(
-                title = "AI 管家",
-                icon = Icons.Rounded.AutoAwesome,
-                action = {
-                    Surface(
-                        color = if (keyReady && settings.assistantEnabled) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        shape = RoundedCornerShape(6.dp),
-                    ) {
+        SettingsSection.entries.forEach { section ->
+            when (section) {
+                SettingsSection.HEADER -> item {
+                    Column {
                         Text(
-                            text = when {
-                                keyReady && settings.assistantEnabled -> "已连接"
-                                keyReady -> "已配置/未启用"
-                                else -> "本地/未配置"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (keyReady && settings.assistantEnabled) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("把课表、待办和余额交给私人管家", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "主用：${settings.assistantModel} · " +
-                                if (assistantPrimaryReady) "Key 已保存" else "未配置 Key",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "我的",
+                            style = MaterialTheme.typography.displaySmall,
                         )
                         Text(
-                            "备用：${settings.assistantFallbackModel} · " +
-                                when {
-                                    !settings.assistantFallbackEnabled -> "已关闭"
-                                    assistantFallbackReady -> "Key 已保存，失败自动切换"
-                                    else -> "未配置 Key"
-                                },
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "本地优先 · 非官方客户端",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
-                        checked = settings.assistantEnabled,
-                        onCheckedChange = viewModel::setAssistantEnabled,
+                }
+                SettingsSection.PROFILE -> item { ProfileCard(settings) }
+                SettingsSection.SETUP_STATUS -> item {
+                    SetupStatusCard(
+                        settings = settings,
+                        campusConnected = campusCardState.isConfigured,
+                        yunAccountCount = yunAccountCount,
+                        assistantKeyReady = assistantPrimaryReady || assistantFallbackReady,
+                        notificationsAllowed = notificationAllowed,
+                        studyListenerAllowed = studyListenerAllowed,
+                        onOpenSetupGuide = onOpenSetupGuide,
+                        onOpenOnboarding = onOpenOnboarding,
                     )
                 }
-                TextButton(onClick = { showAssistantDialog = true }) {
-                    Text("配置模型与发送范围")
-                }
-            }
-        }
-        item {
-            val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(context)
-                .contains(context.packageName)
-            SettingsCard(title = "学习通通知", icon = Icons.Rounded.NotificationsNone) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("把学习通系统通知转成待办", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (listenerEnabled) "通知读取已授权" else "需要系统“通知使用权”",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (listenerEnabled) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.studyNotifyEnabled,
-                        onCheckedChange = { enabled ->
-                            viewModel.setStudyNotifyEnabled(enabled)
-                            if (enabled) {
-                                context.startActivity(
-                                    Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                SettingsSection.APPEARANCE -> item {
+                    SettingsCard(title = "外观", icon = Icons.Rounded.Palette) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ThemeMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = settings.themeMode == mode,
+                                    onClick = { viewModel.setThemeMode(mode) },
+                                    label = { Text(mode.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ),
                                 )
+                            }
+                        }
+                        Text(
+                            text = "默认浅色，贴近 HFUT+ 小程序的观感；也可以跟随系统或固定深色。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "主题色",
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = settings.themeAccent.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        ThemeAccentSwatches(
+                            selected = settings.themeAccent,
+                            onSelect = viewModel::setThemeAccent,
+                        )
+                        Text(
+                            text = "主题色会同步主色、顶部渐变与背景；课程卡颜色不变。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                SettingsSection.SEMESTER -> item {
+                    SettingsCard(
+                        title = "学期设置",
+                        icon = Icons.Rounded.School,
+                        action = {
+                            TextButton(onClick = { showSemesterDialog = true }) {
+                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("编辑")
+                            }
+                        },
+                    ) {
+                        SettingRow("学期", settings.semesterName)
+                        SettingRow("第 1 周开始", TimeUtils.formatIso(settings.semesterStart))
+                        SettingRow("总周数", "${settings.totalWeeks} 周")
+                        Text(
+                            text = "第 1 周日期决定“当前周”和每日课程日期。换学期时先改这里。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                SettingsSection.CAMPUS_CARD -> item {
+                    CampusCardSection(
+                        settings = settings,
+                        sync = campusCardState,
+                        onManualEdit = { showBalanceDialog = true },
+                        onConnect = { showCampusLoginDialog = true },
+                        onRefresh = viewModel::refreshCampusCard,
+                        onDisconnect = viewModel::disconnectCampusCard,
+                        onToggleNotify = { enabled ->
+                            val needsPermission = enabled &&
+                                Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                ) != PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                pendingNotificationAction = { viewModel.setCampusNotifyEnabled(true) }
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                viewModel.setCampusNotifyEnabled(enabled)
+                            }
+                        },
+                        onOpenRecharge = { showAlipayGuide = true },
+                        onOpenPaymentCode = onOpenPaymentCode,
+                    )
+                }
+                SettingsSection.UTILITY -> item {
+                    UtilitySection(
+                        state = utilityState,
+                        onRefresh = viewModel::refreshUtilities,
+                        onRecharge = onOpenUtilityRecharge,
+                        onEditThreshold = { editingUtility = it },
+                        onEditSettings = { showUtilitySettings = true },
+                    )
+                }
+                SettingsSection.BILLS -> item {
+                    BillsSection(
+                        count = bills.size,
+                        onOpen = onOpenBills,
+                    )
+                }
+                SettingsSection.COUNTDOWN -> item {
+                    CountdownSection(
+                        countdowns = countdowns,
+                        onOpen = onOpenCountdown,
+                    )
+                }
+                SettingsSection.WEATHER -> item {
+                    WeatherSection(
+                        weather = weather,
+                        enabled = settings.weatherNotifyEnabled,
+                        onToggle = { enabled ->
+                            val needsPermission = enabled &&
+                                Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                ) != PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                pendingNotificationAction = { viewModel.setWeatherNotifyEnabled(true) }
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                viewModel.setWeatherNotifyEnabled(enabled)
                             }
                         },
                     )
                 }
-                TextButton(
-                    onClick = {
-                        context.startActivity(
-                            Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    },
-                ) { Text("打开通知读取设置") }
-                Text(
-                    "只读取系统通知，不登录学习通、不读取收件箱接口；没有系统推送的消息不会同步。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        item {
-            SettingsCard(title = "数据与隐私", icon = Icons.Rounded.Lock) {
-                InfoRow(
-                    icon = Icons.Rounded.Storage,
-                    title = "本地数据库",
-                    subtitle = "课表和待办保存在设备的 Room 数据库中。",
-                )
-                InfoRow(
-                    icon = Icons.Rounded.CloudOff,
-                    title = "还没有云端同步",
-                    subtitle = "备份、导出和跨设备同步将在接入真实数据后实现。",
-                )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { showClearDialog = true }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "清空本地课表与待办",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
+                SettingsSection.NOTIFICATIONS -> item {
+                    NotificationSection(
+                        notificationAllowed = notificationAllowed,
+                        runtimePermissionMissing = needsNotificationRuntimePermission(context),
+                        campusNotifyEnabled = settings.campusNotifyEnabled,
+                        weatherNotifyEnabled = settings.weatherNotifyEnabled,
+                        studyNotifyEnabled = settings.studyNotifyEnabled,
+                        studyListenerAllowed = studyListenerAllowed,
+                        onRequestPermission = {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onOpenSystemSettings = { openAppNotificationSettings(context) },
                     )
                 }
-            }
-        }
-        item {
-            UpdateSection(
-                state = updateState,
-                onCheck = viewModel::checkForUpdates,
-                onDownload = viewModel::downloadUpdate,
-                onInstall = viewModel::installUpdate,
-                onOpenRelease = { url -> openReleaseUrl(context, url) },
-            )
-        }
-        item {
-            SettingsCard(title = "关于", icon = Icons.Rounded.Info) {
-                SettingRow("应用", "HFUT+ 助手（个人学习项目）")
-                SettingRow("数据", "首启导入教务系统真实课表")
-                Text(
-                    text = "本项目不绕过学校登录、不内置他人账号、不重新分发原小程序资源。接入学校接口时使用你本人的会话。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                SettingsSection.ASSISTANT -> item {
+                    val keyReady = assistantPrimaryReady || assistantFallbackReady
+                    SettingsCard(
+                        title = "AI 管家",
+                        icon = Icons.Rounded.AutoAwesome,
+                        action = {
+                            Surface(
+                                color = if (keyReady && settings.assistantEnabled) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                shape = RoundedCornerShape(6.dp),
+                            ) {
+                                Text(
+                                    text = when {
+                                        keyReady && settings.assistantEnabled -> "已连接"
+                                        keyReady -> "已配置/未启用"
+                                        else -> "本地/未配置"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (keyReady && settings.assistantEnabled) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        },
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("把课表、待办和余额交给私人管家", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "主用：${settings.assistantModel} · " +
+                                        if (assistantPrimaryReady) "Key 已保存" else "未配置 Key",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    "备用：${settings.assistantFallbackModel} · " +
+                                        when {
+                                            !settings.assistantFallbackEnabled -> "已关闭"
+                                            assistantFallbackReady -> "Key 已保存，失败自动切换"
+                                            else -> "未配置 Key"
+                                        },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = settings.assistantEnabled,
+                                onCheckedChange = viewModel::setAssistantEnabled,
+                            )
+                        }
+                        TextButton(onClick = { showAssistantDialog = true }) {
+                            Text("配置模型与发送范围")
+                        }
+                    }
+                }
+                SettingsSection.STUDY_NOTIFY -> item {
+                    val listenerEnabled = studyListenerAllowed
+                    SettingsCard(title = "学习通通知", icon = Icons.Rounded.NotificationsNone) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("把学习通系统通知转成待办", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    if (listenerEnabled) "通知读取已授权" else "需要系统“通知使用权”",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (listenerEnabled) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = settings.studyNotifyEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setStudyNotifyEnabled(enabled)
+                                    if (enabled) {
+                                        context.startActivity(
+                                            Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            },
+                        ) { Text("打开通知读取设置") }
+                        Text(
+                            "只读取系统通知，不登录学习通、不读取收件箱接口；没有系统推送的消息不会同步。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                SettingsSection.PRIVACY -> item {
+                    SettingsCard(title = "数据与隐私", icon = Icons.Rounded.Lock) {
+                        InfoRow(
+                            icon = Icons.Rounded.Storage,
+                            title = "本地数据库",
+                            subtitle = "课表和待办保存在设备的 Room 数据库中。",
+                        )
+                        InfoRow(
+                            icon = Icons.Rounded.CloudOff,
+                            title = "还没有云端同步",
+                            subtitle = "备份、导出和跨设备同步将在接入真实数据后实现。",
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { showClearDialog = true }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "清空本地课表与待办",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+                SettingsSection.UPDATE -> item {
+                    UpdateSection(
+                        state = updateState,
+                        onCheck = viewModel::checkForUpdates,
+                        onDownload = viewModel::downloadUpdate,
+                        onInstall = viewModel::installUpdate,
+                        onOpenRelease = { url -> openReleaseUrl(context, url) },
+                    )
+                }
+                SettingsSection.ABOUT -> item {
+                    SettingsCard(title = "关于", icon = Icons.Rounded.Info) {
+                        SettingRow("应用", "HFUT+ 助手（个人学习项目）")
+                        SettingRow("数据", "首启导入教务系统真实课表")
+                        Text(
+                            text = "本项目不绕过学校登录、不内置他人账号、不重新分发原小程序资源。接入学校接口时使用你本人的会话。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -1202,6 +1256,122 @@ private fun ThemeAccentSwatches(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SetupStatusCard(
+    settings: AppSettings,
+    campusConnected: Boolean,
+    yunAccountCount: Int,
+    assistantKeyReady: Boolean,
+    notificationsAllowed: Boolean,
+    studyListenerAllowed: Boolean,
+    onOpenSetupGuide: () -> Unit,
+    onOpenOnboarding: () -> Unit,
+) {
+    SettingsCard(title = "设置状态", icon = Icons.Rounded.Checklist) {
+        SettingRow("学期", settings.semesterName)
+        SettingRow("校园卡", if (campusConnected) "已连接慧新易校" else "未连接")
+        SettingRow(
+            "云运动",
+            if (yunAccountCount > 0) "已保存 $yunAccountCount 个账号" else "未保存账号",
+        )
+        SettingRow("AI 管家", if (assistantKeyReady) "Key 已保存" else "未配置（可选）")
+        SettingRow("通知权限", if (notificationsAllowed) "已允许" else "未允许")
+        SettingRow(
+            "学习通通知读取",
+            if (studyListenerAllowed) "已授权" else "未授权",
+        )
+        Text(
+            text = "云运动账号在“跑步”页管理；账号密码和 AI Key 只在本机 Keystore 加密保存。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = onOpenSetupGuide,
+                modifier = Modifier.weight(1f),
+            ) { Text("设置指南") }
+            OutlinedButton(
+                onClick = onOpenOnboarding,
+                modifier = Modifier.weight(1f),
+            ) { Text("新手引导") }
+        }
+    }
+}
+
+@Composable
+private fun NotificationSection(
+    notificationAllowed: Boolean,
+    runtimePermissionMissing: Boolean,
+    campusNotifyEnabled: Boolean,
+    weatherNotifyEnabled: Boolean,
+    studyNotifyEnabled: Boolean,
+    studyListenerAllowed: Boolean,
+    onRequestPermission: () -> Unit,
+    onOpenSystemSettings: () -> Unit,
+) {
+    SettingsCard(title = "通知与提醒", icon = Icons.Rounded.NotificationsNone) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("系统通知权限", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = when {
+                        notificationAllowed -> "已允许，提醒可以送达。"
+                        runtimePermissionMissing -> "未允许；允许后才能收到提醒。"
+                        else -> "系统通知已关闭，需要在系统设置里开启。"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (notificationAllowed) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            when {
+                notificationAllowed -> OutlinedButton(onClick = onOpenSystemSettings) {
+                    Text("系统通知设置")
+                }
+                runtimePermissionMissing -> Button(onClick = onRequestPermission) {
+                    Text("允许通知")
+                }
+                else -> Button(onClick = onOpenSystemSettings) {
+                    Text("打开系统设置")
+                }
+            }
+        }
+        if (runtimePermissionMissing && !notificationAllowed) {
+            TextButton(onClick = onOpenSystemSettings) {
+                Text("已被拒绝时，可到系统通知设置里手动开启")
+            }
+        }
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        SettingRow("低余额提醒（校园卡 / 水电）", if (campusNotifyEnabled) "已开启" else "已关闭")
+        SettingRow("降雨提醒", if (weatherNotifyEnabled) "已开启" else "已关闭")
+        SettingRow(
+            "学习通通知转待办",
+            when {
+                !studyNotifyEnabled -> "已关闭"
+                studyListenerAllowed -> "已开启"
+                else -> "已开启，等待系统授权"
+            },
+        )
+        Text(
+            text = "开关分别在校园卡、天气与降雨提醒、学习通通知卡片里；这里汇总权限和状态。每条提醒每天最多一次。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 

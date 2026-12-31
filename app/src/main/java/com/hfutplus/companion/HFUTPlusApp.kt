@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -24,8 +26,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +49,8 @@ import com.hfutplus.companion.feature.bills.BillsScreen
 import com.hfutplus.companion.feature.campuscard.PaymentCodeScreen
 import com.hfutplus.companion.feature.countdown.CountdownScreen
 import com.hfutplus.companion.feature.home.HomeScreen
+import com.hfutplus.companion.feature.onboarding.OnboardingScreen
+import com.hfutplus.companion.feature.onboarding.SetupGuideScreen
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
@@ -66,6 +74,11 @@ private enum class Dest(
 fun HFUTPlusApp() {
     val context = LocalContext.current
     val container = (context.applicationContext as HFUTPlusApplication).container
+    val onboardingCompleted by container.onboardingStore.completed.collectAsStateWithLifecycle()
+    val setupGuideCompleted by container.onboardingStore.setupGuideCompleted
+        .collectAsStateWithLifecycle()
+    var replayOnboarding by rememberSaveable { mutableStateOf(false) }
+    var replaySetupGuide by rememberSaveable { mutableStateOf(false) }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -88,160 +101,220 @@ fun HFUTPlusApp() {
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (!fullScreen) NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (!fullScreen) NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp,
+                ) {
+                    Dest.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = currentRoute == destination.route,
+                            onClick = { openTab(destination.route) },
+                            icon = {
+                                BadgedBox(
+                                    badge = {
+                                        if (destination == Dest.SETTINGS && hasUpdateNotice) {
+                                            Badge()
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = destination.icon,
+                                        contentDescription = destination.label,
+                                    )
+                                }
+                            },
+                            label = { Text(destination.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            ),
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = Dest.HOME.route,
+                modifier = Modifier.padding(
+                    bottom = if (fullScreen) 0.dp else innerPadding.calculateBottomPadding(),
+                ),
+                enterTransition = {
+                    fadeIn(animationSpec = tween(220)) +
+                        slideInVertically(
+                            animationSpec = tween(260),
+                            initialOffsetY = { it / 18 },
+                        )
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(150))
+                },
+                popEnterTransition = {
+                    fadeIn(animationSpec = tween(220)) +
+                        slideInVertically(
+                            animationSpec = tween(260),
+                            initialOffsetY = { -it / 18 },
+                        )
+                },
+                popExitTransition = {
+                    fadeOut(animationSpec = tween(150)) +
+                        slideOutVertically(
+                            animationSpec = tween(220),
+                            targetOffsetY = { it / 18 },
+                        )
+                },
             ) {
-                Dest.entries.forEach { destination ->
-                    NavigationBarItem(
-                        selected = currentRoute == destination.route,
-                        onClick = { openTab(destination.route) },
-                        icon = {
-                            BadgedBox(
-                                badge = {
-                                    if (destination == Dest.SETTINGS && hasUpdateNotice) {
-                                        Badge()
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = destination.label,
-                                )
-                            }
+                composable(Dest.HOME.route) {
+                    HomeScreen(
+                        container = container,
+                        onOpenTimetable = { openTab(Dest.TIMETABLE.route) },
+                        onOpenAgenda = {
+                            container.agendaSectionRequestStore.request(AgendaSection.CALENDAR)
+                            openTab(Dest.AGENDA.route)
                         },
-                        label = { Text(destination.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
+                        onOpenTodos = {
+                            container.agendaSectionRequestStore.request(AgendaSection.TODO)
+                            openTab(Dest.AGENDA.route)
+                        },
+                        onOpenAssistant = { openTab(Dest.ASSISTANT.route) },
+                        onOpenSettings = { openTab(Dest.SETTINGS.route) },
+                        onOpenBills = { navController.navigate("bills") },
+                        onOpenCountdown = { navController.navigate("countdown") },
+                        onOpenPaymentCode = { navController.navigate("payment-code") },
+                    )
+                }
+                composable(Dest.TIMETABLE.route) {
+                    TimetableScreen(
+                        container = container,
+                        onOpenSettings = { openTab(Dest.SETTINGS.route) },
+                    )
+                }
+                composable(Dest.AGENDA.route) {
+                    AgendaScreen(container = container)
+                }
+                composable(Dest.YUN.route) {
+                    YunRunScreen(container = container)
+                }
+                composable(Dest.ASSISTANT.route) {
+                    AssistantScreen(
+                        container = container,
+                        onOpenAssistantSettings = { openTab(Dest.SETTINGS.route) },
+                    )
+                }
+                composable(Dest.SETTINGS.route) {
+                    SettingsScreen(
+                        container = container,
+                        onOpenBills = { navController.navigate("bills") },
+                        onOpenRecharge = { id -> navController.navigate("recharge/$id") },
+                        onOpenUtilityRecharge = { kind ->
+                            navController.navigate("recharge-utility/${kind.name}")
+                        },
+                        onOpenCountdown = { navController.navigate("countdown") },
+                        onOpenPaymentCode = { navController.navigate("payment-code") },
+                        onOpenOnboarding = { replayOnboarding = true },
+                        onOpenSetupGuide = { replaySetupGuide = true },
+                    )
+                }
+                composable("bills") {
+                    BillsScreen(
+                        container = container,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable("countdown") {
+                    CountdownScreen(
+                        container = container,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable("payment-code") {
+                    PaymentCodeScreen(
+                        container = container,
+                        onBack = { navController.popBackStack() },
+                        onOpenSettings = { openTab(Dest.SETTINGS.route) },
+                    )
+                }
+                composable("recharge-utility/{kind}") { entry ->
+                    val kind = UtilityKind.entries.firstOrNull {
+                        it.name == entry.arguments?.getString("kind")
+                    } ?: UtilityKind.ELECTRICITY
+                    UtilityRechargeScreen(
+                        container = container,
+                        kind = kind,
+                        onBack = { navController.popBackStack() },
+                        onOpenOfficial = { id -> navController.navigate("recharge/$id") },
+                    )
+                }
+                composable("recharge/{feeitemId}") { entry ->
+                    val feeitemId = entry.arguments?.getString("feeitemId")?.toIntOrNull() ?: 1
+                    RechargeScreen(
+                        container = container,
+                        feeitemId = feeitemId,
+                        onBack = { navController.popBackStack() },
                     )
                 }
             }
-        },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Dest.HOME.route,
-            modifier = Modifier.padding(
-                bottom = if (fullScreen) 0.dp else innerPadding.calculateBottomPadding(),
-            ),
-            enterTransition = {
-                fadeIn(animationSpec = tween(220)) +
-                    slideInVertically(
-                        animationSpec = tween(260),
-                        initialOffsetY = { it / 18 },
-                    )
-            },
-            exitTransition = {
-                fadeOut(animationSpec = tween(150))
-            },
-            popEnterTransition = {
-                fadeIn(animationSpec = tween(220)) +
-                    slideInVertically(
-                        animationSpec = tween(260),
-                        initialOffsetY = { -it / 18 },
-                    )
-            },
-            popExitTransition = {
-                fadeOut(animationSpec = tween(150)) +
-                    slideOutVertically(
-                        animationSpec = tween(220),
-                        targetOffsetY = { it / 18 },
-                    )
-            },
-        ) {
-            composable(Dest.HOME.route) {
-                HomeScreen(
-                    container = container,
-                    onOpenTimetable = { openTab(Dest.TIMETABLE.route) },
-                    onOpenAgenda = {
-                        container.agendaSectionRequestStore.request(AgendaSection.CALENDAR)
-                        openTab(Dest.AGENDA.route)
+        }
+
+        if (!onboardingCompleted || replayOnboarding) {
+            OverlayHost {
+                OnboardingScreen(
+                    isReplay = replayOnboarding,
+                    onDone = {
+                        if (!onboardingCompleted) container.onboardingStore.complete()
+                        replayOnboarding = false
                     },
-                    onOpenTodos = {
-                        container.agendaSectionRequestStore.request(AgendaSection.TODO)
-                        openTab(Dest.AGENDA.route)
+                    onSkip = {
+                        if (!onboardingCompleted) {
+                            container.onboardingStore.skipAll()
+                        }
+                        replayOnboarding = false
                     },
-                    onOpenAssistant = { openTab(Dest.ASSISTANT.route) },
-                    onOpenSettings = { openTab(Dest.SETTINGS.route) },
-                    onOpenBills = { navController.navigate("bills") },
-                    onOpenCountdown = { navController.navigate("countdown") },
-                    onOpenPaymentCode = { navController.navigate("payment-code") },
                 )
             }
-            composable(Dest.TIMETABLE.route) {
-                TimetableScreen(
+        } else if (!setupGuideCompleted || replaySetupGuide) {
+            OverlayHost {
+                SetupGuideScreen(
                     container = container,
-                    onOpenSettings = { openTab(Dest.SETTINGS.route) },
-                )
-            }
-            composable(Dest.AGENDA.route) {
-                AgendaScreen(container = container)
-            }
-            composable(Dest.YUN.route) {
-                YunRunScreen(container = container)
-            }
-            composable(Dest.ASSISTANT.route) {
-                AssistantScreen(
-                    container = container,
-                    onOpenAssistantSettings = { openTab(Dest.SETTINGS.route) },
-                )
-            }
-            composable(Dest.SETTINGS.route) {
-                SettingsScreen(
-                    container = container,
-                    onOpenBills = { navController.navigate("bills") },
-                    onOpenRecharge = { id -> navController.navigate("recharge/$id") },
-                    onOpenUtilityRecharge = { kind ->
-                        navController.navigate("recharge-utility/${kind.name}")
+                    isReplay = replaySetupGuide,
+                    onDone = {
+                        container.onboardingStore.completeSetupGuide()
+                        replaySetupGuide = false
                     },
-                    onOpenCountdown = { navController.navigate("countdown") },
-                    onOpenPaymentCode = { navController.navigate("payment-code") },
-                )
-            }
-            composable("bills") {
-                BillsScreen(
-                    container = container,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-            composable("countdown") {
-                CountdownScreen(
-                    container = container,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-            composable("payment-code") {
-                PaymentCodeScreen(
-                    container = container,
-                    onBack = { navController.popBackStack() },
-                    onOpenSettings = { openTab(Dest.SETTINGS.route) },
-                )
-            }
-            composable("recharge-utility/{kind}") { entry ->
-                val kind = UtilityKind.entries.firstOrNull {
-                    it.name == entry.arguments?.getString("kind")
-                } ?: UtilityKind.ELECTRICITY
-                UtilityRechargeScreen(
-                    container = container,
-                    kind = kind,
-                    onBack = { navController.popBackStack() },
-                    onOpenOfficial = { id -> navController.navigate("recharge/$id") },
-                )
-            }
-            composable("recharge/{feeitemId}") { entry ->
-                val feeitemId = entry.arguments?.getString("feeitemId")?.toIntOrNull() ?: 1
-                RechargeScreen(
-                    container = container,
-                    feeitemId = feeitemId,
-                    onBack = { navController.popBackStack() },
+                    onOpenSettings = { focus ->
+                        container.onboardingStore.completeSetupGuide()
+                        container.settingsFocusRequestStore.request(focus)
+                        replaySetupGuide = false
+                        openTab(Dest.SETTINGS.route)
+                    },
                 )
             }
         }
+    }
+}
+
+/**
+ * 引导层盖在主导航之上，这样重看引导或设置指南后返回时不会丢失原来的页面和返回栈。
+ * 同时吃掉落在空白区域的触摸，避免穿透到下面的首页。
+ */
+@Composable
+private fun OverlayHost(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent()
+                    }
+                }
+            },
+    ) {
+        content()
     }
 }
