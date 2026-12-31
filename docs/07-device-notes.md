@@ -82,6 +82,7 @@
 - v0.18.0 后端探测（2027-01-01，开发机，不使用真实账号）：解密官方学校列表 `https://sports.aiyyd.com:9011/api/app/schoolList`，合工大条目为 `schoolName=合肥工业大学, schoolCode=100, schoolUrl=http://210.45.246.53:8088/m-api/, schoolId=100`；`210.45.246.53:8088` 的 TCP 与 HTTP 从开发机可达，旧 `:8080` 超时。用随机生成的 deviceId/uuid 和加密请求体向 `/m-api/login/appLoginHGD` 提交明显不存在的学号 `0000000000`（仅用于验证协议，不是真实账号），新旧 appsecret/版本组合均返回 `该账号不存在，请联系管理员`，说明地址、版本、签名和加密请求体已被服务器接受；未验证真实账号登录。
 - v0.18.0 自动验证：`assembleDebug`、`testDebugUnitTest` 48 项、`lintDebug` 通过；新增统计解析、错误文案和旧地址迁移测试。V2154A 仍不在 adb 设备列表，未进行真机 UI、真实学号登录、真实运动统计和一键重登实测。
 - v0.18.0 连通性实现探测（2027-01-01）：用编译后的 `YunConnectivity.probe()` 对 `http://210.45.246.53:8088/m-api` 结果为 DNS 成功、TCP 38ms 可达、HTTP 200；对旧地址 `:8080` 则在 TCP 层 `Connect timed out`，结果中不再出现“需要校园网/学校 VPN”。
+- v0.18.0 发布：GitHub Release `v0.18.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；APK 的 SHA-256 digest 为 `sha256:dd8e14529bebe0cc365dcec72d94ac9cf50eb3332be6fd4e24d7d56b4c6771ff`，`draft=false`、`prerelease=false`，为 latest release。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
