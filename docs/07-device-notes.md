@@ -74,6 +74,7 @@
 - v0.16.0 首页快捷入口：点首页“待办”直接落在日程的待办分区，点首页“日程”直接落在日历分区。
 - v0.16.0 真机运行期间没有 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR；安装后测试数据已清理，原有 6 条待办保留。
 - v0.16.0 回退注意：数据库已升级到 v3，直接安装 v0.15.0 会因 Room 版本回退无法打开；回退需备份/接受清空数据。
+- v0.16.0 发布：GitHub Release `v0.16.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；APK 的 SHA-256 digest 为 `sha256:27451522241a51c3098ddf8e38e4a46067cf8a13ae382eadea2b50252d5399d5`，`draft=false`、`prerelease=false`，为 latest release。
 - 本机 Android 模拟器 `hfut_test` 本次仍无法启动（一直 offline），相关尝试产生的 `crashpad_handler`/模拟器进程已全部清理；后面只用真机验收。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
