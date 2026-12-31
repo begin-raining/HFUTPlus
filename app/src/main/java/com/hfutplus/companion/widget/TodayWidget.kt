@@ -37,6 +37,7 @@ import com.hfutplus.companion.core.design.palette
 import com.hfutplus.companion.core.model.CampusSchedule
 import com.hfutplus.companion.core.model.ThemeAccent
 import com.hfutplus.companion.core.model.ThemeMode
+import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.core.util.TimeUtils
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -46,6 +47,7 @@ data class WidgetSnapshot(
     val dateLabel: String,
     val sessions: List<WidgetSession>,
     val todoCount: Int,
+    val inboxCount: Int,
     val overdueCount: Int,
     val lowBalance: Boolean,
     val accent: ThemeAccent,
@@ -108,8 +110,13 @@ class TodayWidget : GlanceAppWidget() {
                 TimeUtils.weekdayLabels[today.dayOfWeek.value - 1]
             }",
             sessions = todaySessions,
-            todoCount = openTodos.count { it.dueDate == today || it.dueDate == null },
-            overdueCount = openTodos.count { it.dueDate != null && it.dueDate < today },
+            todoCount = openTodos.count {
+                it.bucket == TodoBucket.TODO && (it.dueDate == today || it.dueDate == null)
+            },
+            inboxCount = openTodos.count { it.bucket == TodoBucket.INBOX },
+            overdueCount = openTodos.count {
+                it.bucket == TodoBucket.TODO && it.dueDate != null && it.dueDate < today
+            },
             lowBalance = settings.campusCardBalance != null &&
                 settings.campusCardBalance < settings.campusCardThreshold,
             accent = settings.themeAccent,
@@ -175,6 +182,7 @@ private fun WidgetContent(snapshot: WidgetSnapshot, context: Context) {
         Spacer(GlanceModifier.height(4.dp))
         val summary = buildString {
             append("待办 ${snapshot.todoCount} 项")
+            if (snapshot.inboxCount > 0) append(" · 收集箱 ${snapshot.inboxCount} 项")
             if (snapshot.overdueCount > 0) append(" · 逾期 ${snapshot.overdueCount} 项")
             if (snapshot.lowBalance) append(" · 校园卡余额偏低")
         }

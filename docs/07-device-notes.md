@@ -9,7 +9,7 @@
 - 连接方式：USB 调试，`adb devices` 可见
 - 当前安装包：`com.hfutplus.companion` / 0.14.0
 
-- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证；2026-12-31 已升级到 v0.15.0（versionCode 19）。
+- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证；2026-12-31 已升级到 v0.16.0（versionCode 20）。
 
 ## 已验证
 
@@ -67,6 +67,13 @@
 - v0.15.0 自动更新检测：启动应用后 `update_check` 中出现 `last_check_epoch_millis`，说明前台自动检查已执行；当前仓库最新 Release 不高于本版，因此没有“发现新版本”小圆点可验证，下载/安装流程沿用 v0.13.0 的已验证实现。
 - v0.15.0 运行期间未在 `logcat` 中发现 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR；最终把手机停在首页顶部。
 - v0.15.0 发布：GitHub Release `v0.15.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；`app-debug.apk` 的 SHA-256 digest 为 `sha256:48926a42381893647da34ed9fa083df70f4d622746d8d3aebc4364c09e572645`，release 的 `draft=false`、`prerelease=false`，并已成为 latest release。
+- v0.16.0 升级（2026-12-31）：V2154A 从 v0.15.0（versionCode 19，Room v2）覆盖安装到 v0.16.0（versionCode 20）；经 vivo 安装器的继续安装确认后成功，未卸载旧版。
+- v0.16.0 Room 迁移：`PRAGMA user_version = 3`，`todos` 有 `bucket` 列，6 条旧待办迁移后全部为 `TODO`（5 未完成 / 1 已完成），没有丢失；数据库不含未清理的测试条目。
+- v0.16.0 日程分区：日历 / 待办 / 收集箱三段切换正常；待办分区显示原 5 项未完成 + 1 项已完成，旧的无日期待办仍在待办分区；日历左右滑动切换、月历切换正常；从日程切到待办/收集箱不会误改日历。
+- v0.16.0 收集箱：快速输入新增测试条目成功；点条目打开编辑，把“放到”从收集箱切到待办并保存后，条目从收集箱消失并出现在待办（待办未完成数 5→6）；再删除该测试条目，数量恢复 5 / 1；测试数据已清理。
+- v0.16.0 首页快捷入口：点首页“待办”直接落在日程的待办分区，点首页“日程”直接落在日历分区。
+- v0.16.0 真机运行期间没有 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR；安装后测试数据已清理，原有 6 条待办保留。
+- v0.16.0 回退注意：数据库已升级到 v3，直接安装 v0.15.0 会因 Room 版本回退无法打开；回退需备份/接受清空数据。
 - 本机 Android 模拟器 `hfut_test` 本次仍无法启动（一直 offline），相关尝试产生的 `crashpad_handler`/模拟器进程已全部清理；后面只用真机验收。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。

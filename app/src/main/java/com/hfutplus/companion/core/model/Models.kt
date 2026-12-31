@@ -16,6 +16,15 @@ enum class ThemeMode(val label: String) {
 }
 
 /**
+ * 待办的两个入口：有安排的任务留在“待办”，随手记的想法放进“收集箱”。
+ * 收集箱不是“没有截止日期的待办”，而是用户明确选择的一个草稿篮。
+ */
+enum class TodoBucket(val label: String) {
+    TODO("待办"),
+    INBOX("收集箱"),
+}
+
+/**
  * 可切换的界面主色。色值集中放在 design/Theme.kt，设置里只保存枚举名，
  * 避免业务模型依赖 Compose 的 Color。
  */
@@ -59,6 +68,7 @@ data class TodoItem(
     val priority: TodoPriority,
     val isDone: Boolean,
     val createdAtEpochDay: Long,
+    val bucket: TodoBucket = TodoBucket.TODO,
 )
 
 data class AppSettings(

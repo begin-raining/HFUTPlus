@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,7 +64,9 @@ import com.hfutplus.companion.core.model.CampusSchedule
 import com.hfutplus.companion.core.model.ScheduleEntry
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.util.TimeUtils
+import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.data.countdown.CountdownItem
+import com.hfutplus.companion.feature.todo.TodoSection
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -72,7 +75,6 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun AgendaScreen(
     container: AppContainer,
-    onOpenTodos: () -> Unit,
 ) {
     val viewModel: AgendaViewModel = viewModel(
         factory = AgendaViewModel.factory(
@@ -83,55 +85,81 @@ fun AgendaScreen(
         ),
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val requestedSection by container.agendaSectionRequestStore.request.collectAsStateWithLifecycle()
+    var section by rememberSaveable { mutableStateOf(AgendaSection.CALENDAR) }
     var monthMode by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(requestedSection) {
+        requestedSection?.let {
+            section = it
+            container.agendaSectionRequestStore.consume()
+        }
+    }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(monthMode) {
-                var total = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { total = 0f },
-                    onHorizontalDrag = { _, dragAmount -> total += dragAmount },
-                    onDragEnd = {
-                        if (total > 100f) {
-                            if (monthMode) viewModel.shiftMonth(-1) else viewModel.shiftDay(-1)
-                        } else if (total < -100f) {
-                            if (monthMode) viewModel.shiftMonth(1) else viewModel.shiftDay(1)
-                        }
+    Column(modifier = Modifier.fillMaxSize()) {
+        AgendaHeader(
+            state = state,
+            section = section,
+            monthMode = monthMode,
+            onSectionChange = { section = it },
+            onPreviousWeek = { viewModel.shiftWeek(-1) },
+            onNextWeek = { viewModel.shiftWeek(1) },
+            onPreviousMonth = { viewModel.shiftMonth(-1) },
+            onNextMonth = { viewModel.shiftMonth(1) },
+            onToday = viewModel::goToday,
+            onToggleMonth = { monthMode = !monthMode },
+        )
+        when (section) {
+            AgendaSection.CALENDAR -> Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .pointerInput(monthMode) {
+                        var total = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { total = 0f },
+                            onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+                            onDragEnd = {
+                                if (total > 100f) {
+                                    if (monthMode) viewModel.shiftMonth(-1) else viewModel.shiftDay(-1)
+                                } else if (total < -100f) {
+                                    if (monthMode) viewModel.shiftMonth(1) else viewModel.shiftDay(1)
+                                }
+                            },
+                        )
                     },
-                )
-            },
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            AgendaHeader(
-                state = state,
-                monthMode = monthMode,
-                onPreviousWeek = { viewModel.shiftWeek(-1) },
-                onNextWeek = { viewModel.shiftWeek(1) },
-                onPreviousMonth = { viewModel.shiftMonth(-1) },
-                onNextMonth = { viewModel.shiftMonth(1) },
-                onToday = viewModel::goToday,
-                onToggleMonth = { monthMode = !monthMode },
-                onOpenTodos = onOpenTodos,
-            )
-            if (monthMode) {
-                MonthAgendaContent(
-                    state = state,
-                    onOpenTodos = onOpenTodos,
-                    onToggleTodo = viewModel::toggleTodo,
-                    onSelectDate = viewModel::selectDate,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                WeekStrip(state = state, onSelect = viewModel::selectDate)
-                DayAgendaContent(
-                    state = state,
-                    onOpenTodos = onOpenTodos,
-                    onToggleTodo = viewModel::toggleTodo,
-                    modifier = Modifier.weight(1f),
-                )
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    WeekStrip(state = state, onSelect = viewModel::selectDate)
+                    if (monthMode) {
+                        MonthAgendaContent(
+                            state = state,
+                            onOpenTodos = { section = AgendaSection.TODO },
+                            onToggleTodo = viewModel::toggleTodo,
+                            onSelectDate = viewModel::selectDate,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        DayAgendaContent(
+                            state = state,
+                            onOpenTodos = { section = AgendaSection.TODO },
+                            onToggleTodo = viewModel::toggleTodo,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
+
+            AgendaSection.TODO -> TodoSection(
+                container = container,
+                bucket = TodoBucket.TODO,
+                modifier = Modifier.weight(1f),
+            )
+
+            AgendaSection.INBOX -> TodoSection(
+                container = container,
+                bucket = TodoBucket.INBOX,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -386,14 +414,15 @@ private fun countdownRelativeLabel(date: LocalDate, today: LocalDate): String {
 @Composable
 private fun AgendaHeader(
     state: AgendaUiState,
+    section: AgendaSection,
     monthMode: Boolean,
+    onSectionChange: (AgendaSection) -> Unit,
     onPreviousWeek: () -> Unit,
     onNextWeek: () -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onToday: () -> Unit,
     onToggleMonth: () -> Unit,
-    onOpenTodos: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -413,57 +442,116 @@ private fun AgendaHeader(
                         style = MaterialTheme.typography.displaySmall,
                     )
                     Text(
-                        text = "${TimeUtils.formatFullDate(state.selectedDate)} · ${
-                            TimeUtils.weekdayLabels[state.selectedDate.dayOfWeek.value - 1]
-                        }",
+                        text = when (section) {
+                            AgendaSection.CALENDAR ->
+                                "${TimeUtils.formatFullDate(state.selectedDate)} · ${
+                                    TimeUtils.weekdayLabels[state.selectedDate.dayOfWeek.value - 1]
+                                }"
+                            AgendaSection.TODO -> "把要安排的事放在这里，按截止日期管理"
+                            AgendaSection.INBOX -> "随手记下，不安排时间；点条目可编辑或转为待办"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                TextButton(onClick = onToday) { Text("今天") }
-                TextButton(onClick = onToggleMonth) {
-                    Text(if (monthMode) "日视图" else "月历")
+                if (section == AgendaSection.CALENDAR) {
+                    TextButton(onClick = onToday) { Text("今天") }
+                    TextButton(onClick = onToggleMonth) {
+                        Text(if (monthMode) "日视图" else "月历")
+                    }
                 }
-                TextButton(onClick = onOpenTodos) { Text("待办") }
             }
-            if (monthMode) {
-                val month = YearMonth.from(state.selectedDate)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onPreviousMonth) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "上个月")
+            Spacer(Modifier.height(10.dp))
+            AgendaSectionSwitch(
+                selected = section,
+                onSelect = onSectionChange,
+            )
+            if (section == AgendaSection.CALENDAR) {
+                Spacer(Modifier.height(2.dp))
+                if (monthMode) {
+                    val month = YearMonth.from(state.selectedDate)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onPreviousMonth) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "上个月")
+                        }
+                        Text(
+                            text = "${month.year}年${month.monthValue}月",
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onNextMonth) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = "下个月")
+                        }
                     }
-                    Text(
-                        text = "${month.year}年${month.monthValue}月",
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = onNextMonth) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "下个月")
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onPreviousWeek) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "上一周")
+                        }
+                        Text(
+                            text = if (state.selectedWeek in 1..state.totalWeeks) {
+                                "第 ${state.selectedWeek} 周 · ${state.semesterName}"
+                            } else {
+                                "不在学期内 · ${state.semesterName}"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onNextWeek) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = "下一周")
+                        }
                     }
                 }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onPreviousWeek) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "上一周")
-                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgendaSectionSwitch(
+    selected: AgendaSection,
+    onSelect: (AgendaSection) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            AgendaSection.entries.forEach { item ->
+                val active = item == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(
+                            if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        )
+                        .clickable { onSelect(item) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = if (state.selectedWeek in 1..state.totalWeeks) {
-                            "第 ${state.selectedWeek} 周 · ${state.semesterName}"
+                        text = item.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (active) {
+                            MaterialTheme.colorScheme.onPrimary
                         } else {
-                            "不在学期内 · ${state.semesterName}"
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     )
-                    IconButton(onClick = onNextWeek) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "下一周")
-                    }
                 }
             }
         }

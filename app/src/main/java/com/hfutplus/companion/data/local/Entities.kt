@@ -1,5 +1,6 @@
 package com.hfutplus.companion.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -56,4 +57,6 @@ data class TodoEntity(
     val priority: Int = 2,
     val isDone: Boolean = false,
     val createdAtEpochDay: Long = 0,
+    @ColumnInfo(defaultValue = "TODO")
+    val bucket: String = "TODO",
 )

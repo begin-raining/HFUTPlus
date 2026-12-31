@@ -26,6 +26,7 @@ import com.hfutplus.companion.data.yun.YunLogStore
 import com.hfutplus.companion.data.yun.YunRepository
 import com.hfutplus.companion.data.yun.YunRouteStore
 import com.hfutplus.companion.data.yun.YunSettingsRepository
+import com.hfutplus.companion.feature.agenda.AgendaSectionRequestStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +42,7 @@ class AppContainer(context: Context) {
     val settingsRepository = SettingsRepository(context)
     val courseRepository = CourseRepository(database.courseDao())
     val todoRepository = TodoRepository(database.todoDao())
+    val agendaSectionRequestStore = AgendaSectionRequestStore()
 
     val campusCardRepository = CampusCardRepository(
         context.applicationContext,

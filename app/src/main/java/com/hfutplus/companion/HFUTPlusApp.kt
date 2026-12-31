@@ -37,6 +37,7 @@ import androidx.navigation.compose.rememberNavController
 import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.data.update.UpdateState
 import com.hfutplus.companion.feature.agenda.AgendaScreen
+import com.hfutplus.companion.feature.agenda.AgendaSection
 import com.hfutplus.companion.feature.assistant.AssistantScreen
 import com.hfutplus.companion.feature.bills.BillsScreen
 import com.hfutplus.companion.feature.campuscard.PaymentCodeScreen
@@ -46,7 +47,6 @@ import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
 import com.hfutplus.companion.feature.timetable.TimetableScreen
-import com.hfutplus.companion.feature.todo.TodoScreen
 import com.hfutplus.companion.feature.yun.YunRunScreen
 
 private enum class Dest(
@@ -70,8 +70,7 @@ fun HFUTPlusApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val fullScreen = currentRoute == "bills" || currentRoute == "countdown" ||
-        currentRoute == "todo" || currentRoute == "payment-code" ||
-        currentRoute?.startsWith("recharge") == true
+        currentRoute == "payment-code" || currentRoute?.startsWith("recharge") == true
     val updateState by container.updateRepository.state.collectAsStateWithLifecycle()
     val hasUpdateNotice = updateState is UpdateState.Available ||
         updateState is UpdateState.Downloading ||
@@ -160,8 +159,14 @@ fun HFUTPlusApp() {
                 HomeScreen(
                     container = container,
                     onOpenTimetable = { openTab(Dest.TIMETABLE.route) },
-                    onOpenAgenda = { openTab(Dest.AGENDA.route) },
-                    onOpenTodos = { navController.navigate("todo") },
+                    onOpenAgenda = {
+                        container.agendaSectionRequestStore.request(AgendaSection.CALENDAR)
+                        openTab(Dest.AGENDA.route)
+                    },
+                    onOpenTodos = {
+                        container.agendaSectionRequestStore.request(AgendaSection.TODO)
+                        openTab(Dest.AGENDA.route)
+                    },
                     onOpenAssistant = { openTab(Dest.ASSISTANT.route) },
                     onOpenSettings = { openTab(Dest.SETTINGS.route) },
                     onOpenBills = { navController.navigate("bills") },
@@ -176,16 +181,7 @@ fun HFUTPlusApp() {
                 )
             }
             composable(Dest.AGENDA.route) {
-                AgendaScreen(
-                    container = container,
-                    onOpenTodos = { navController.navigate("todo") },
-                )
-            }
-            composable("todo") {
-                TodoScreen(
-                    container = container,
-                    onBack = { navController.popBackStack() },
-                )
+                AgendaScreen(container = container)
             }
             composable(Dest.YUN.route) {
                 YunRunScreen(container = container)

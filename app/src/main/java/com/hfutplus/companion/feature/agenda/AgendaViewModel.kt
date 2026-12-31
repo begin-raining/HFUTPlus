@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hfutplus.companion.core.model.CampusSchedule
 import com.hfutplus.companion.core.model.ScheduleEntry
+import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.util.TimeUtils
 import com.hfutplus.companion.data.countdown.CountdownItem
@@ -85,6 +86,7 @@ class AgendaViewModel(
         val countdownDates = countdowns.mapNotNull { item ->
             TimeUtils.parseIsoOrNull(item.date)
         }.toSet()
+        val scheduledTodos = todos.filter { it.bucket == TodoBucket.TODO }
 
         AgendaUiState(
             selectedDate = date,
@@ -94,12 +96,12 @@ class AgendaViewModel(
             totalWeeks = settings.totalWeeks,
             semesterName = settings.semesterName,
             entries = entries,
-            dayTodos = todos.filter { it.dueDate == date },
-            overdueTodos = todos.filter { todo ->
+            dayTodos = scheduledTodos.filter { it.dueDate == date },
+            overdueTodos = scheduledTodos.filter { todo ->
                 !todo.isDone && todo.dueDate != null && todo.dueDate < date
             },
             classDates = classDates,
-            todoDates = todos.mapNotNull { it.dueDate }.toSet(),
+            todoDates = scheduledTodos.mapNotNull { it.dueDate }.toSet(),
             monthGridDates = gridDates,
             monthClassDates = monthClassDates,
             countdownDates = countdownDates,

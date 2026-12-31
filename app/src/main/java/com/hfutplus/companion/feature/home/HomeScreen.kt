@@ -63,6 +63,7 @@ import com.hfutplus.companion.core.design.parseHexColor
 import com.hfutplus.companion.core.model.CampusSchedule
 import com.hfutplus.companion.core.model.CampusUtilityState
 import com.hfutplus.companion.core.model.CourseSession
+import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.model.UtilityReading
 import com.hfutplus.companion.core.model.WeatherSnapshot
@@ -122,7 +123,7 @@ fun HomeScreen(
             .sortedBy { it.startPeriod }
     }
     val openTodos = remember(todos) {
-        todos.filterNot { it.isDone }.sortedWith(
+        todos.filter { !it.isDone && it.bucket == TodoBucket.TODO }.sortedWith(
             compareBy<TodoItem> { it.dueDate == null }
                 .thenBy { it.dueDate?.toEpochDay() ?: Long.MAX_VALUE }
                 .thenByDescending { it.priority.weight },

@@ -1,6 +1,7 @@
 package com.hfutplus.companion.data.assistant
 
 import com.hfutplus.companion.core.model.AssistantContext
+import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.core.util.TimeUtils
 import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.repository.CourseRepository
@@ -20,7 +21,8 @@ class AssistantContextBuilder(
     suspend fun build(): AssistantContext {
         val settings = settingsRepository.settings.first()
         val sessions = courseRepository.sessions.first()
-        val todos = todoRepository.todos.first().filterNot { it.isDone }
+        val todos = todoRepository.todos.first()
+            .filter { !it.isDone && it.bucket == TodoBucket.TODO }
         val week = TimeUtils.currentWeekOrNull(settings.semesterStart, settings.totalWeeks) ?: 1
         val utility = campusCardRepository.utilityState.value
         return AssistantContext(

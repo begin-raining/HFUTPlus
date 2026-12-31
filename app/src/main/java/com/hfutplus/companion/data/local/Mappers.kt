@@ -2,6 +2,7 @@ package com.hfutplus.companion.data.local
 
 import com.hfutplus.companion.core.model.CampusBill
 import com.hfutplus.companion.core.model.CourseSession
+import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.model.TodoPriority
 import com.hfutplus.companion.core.model.WeekPattern
@@ -30,6 +31,7 @@ fun TodoEntity.toDomain(): TodoItem = TodoItem(
     priority = TodoPriority.entries.firstOrNull { it.weight == priority } ?: TodoPriority.MEDIUM,
     isDone = isDone,
     createdAtEpochDay = createdAtEpochDay,
+    bucket = TodoBucket.entries.firstOrNull { it.name == bucket } ?: TodoBucket.TODO,
 )
 
 fun BillEntity.toDomain(): CampusBill = CampusBill(
@@ -50,4 +52,5 @@ fun TodoItem.toEntity(): TodoEntity = TodoEntity(
     priority = priority.weight,
     isDone = isDone,
     createdAtEpochDay = createdAtEpochDay,
+    bucket = bucket.name,
 )
