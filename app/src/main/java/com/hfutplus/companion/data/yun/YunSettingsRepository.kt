@@ -78,7 +78,7 @@ class YunSettingsRepository(private val context: Context) {
             ?.takeIf { it.isNotEmpty() }
             ?: defaults.weekdays
         return YunSettings(
-            host = preferences[Keys.host] ?: defaults.host,
+            host = YunCrypto.migrateLegacyHost(preferences[Keys.host]) ?: defaults.host,
             schoolName = preferences[Keys.schoolName] ?: defaults.schoolName,
             schoolId = preferences[Keys.schoolId] ?: defaults.schoolId,
             loginUrl = preferences[Keys.loginUrl] ?: defaults.loginUrl,

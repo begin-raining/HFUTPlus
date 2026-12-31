@@ -28,9 +28,24 @@ object YunCrypto {
     const val DEFAULT_PUBLIC_KEY_B64 =
         "BDdKFsuBf51UObke1pEgfER17biBg/5r8slqE4s8oOa8lVesWgIUxsRc+AmZ72GcuJ56f7avnyJe3CJY4n00LU4="
     const val DEFAULT_MD5_KEY = "pie0hDSfMRINRXc7s1UIXfkE"
-    const val DEFAULT_SCHOOL_HOST = "http://210.45.246.53:8080"
+    const val DEFAULT_SCHOOL_HOST = "http://210.45.246.53:8088/m-api"
+    const val LEGACY_HFUT_HOST = "http://210.45.246.53:8080"
     const val DEFAULT_LOGIN_URL = "appLoginHGD"
     const val DEFAULT_APP_EDITION = "3.6.6"
+
+    /**
+     * 官方学校列表现在给合工大的地址是 8088 端口 + /m-api。
+     * 旧版本默认保存过 8080 端口地址；读到它时自动升级，用户自定义地址不动。
+     * 保留为空值时返回 null，让读取方回落到当前默认地址。
+     */
+    fun migrateLegacyHost(savedHost: String?): String? {
+        val saved = savedHost?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return if (saved.trimEnd('/') == LEGACY_HFUT_HOST) {
+            DEFAULT_SCHOOL_HOST
+        } else {
+            savedHost
+        }
+    }
 
     private val random = SecureRandom()
     private val base64Encoder = Base64.getEncoder()

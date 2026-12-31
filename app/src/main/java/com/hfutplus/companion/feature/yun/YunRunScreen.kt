@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsRun
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Login
@@ -41,6 +44,8 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +60,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,11 +75,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hfutplus.companion.AppContainer
+import com.hfutplus.companion.core.design.accentBannerBrush
 import com.hfutplus.companion.core.design.headerBrush
 import com.hfutplus.companion.data.yun.YunAccount
+import com.hfutplus.companion.data.yun.YunConnectivityResult
 import com.hfutplus.companion.data.yun.YunCrypto
 import com.hfutplus.companion.data.yun.YunRouteItem
 import com.hfutplus.companion.data.yun.YunScheduleScheduler
@@ -97,9 +106,16 @@ fun YunRunScreen(container: AppContainer) {
     val verifyingAll by viewModel.verifyingAll.collectAsState()
     val message by viewModel.message.collectAsState()
     val logs by viewModel.logs.collectAsState()
+    val connectivity by viewModel.connectivity.collectAsState()
+    val stats by viewModel.stats.collectAsState()
     val context = LocalContext.current
     val activeAccount = accounts.firstOrNull { it.id == settings.activeAccountId }
         ?: accounts.firstOrNull()
+
+    // 账号新增/重新登录或学校地址变化时刷新统计；手动刷新走卡片右上角按钮。
+    LaunchedEffect(activeAccount?.id, activeAccount?.token, settings.host, settings.loginUrl) {
+        viewModel.refreshStats(settings, activeAccount)
+    }
 
     var showTokenDialog by remember { mutableStateOf(false) }
     var showLoginDialog by remember { mutableStateOf(false) }
@@ -155,6 +171,32 @@ fun YunRunScreen(container: AppContainer) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                YunStatsCard(
+                    state = stats,
+                    hasAccount = activeAccount != null,
+                    hasToken = activeAccount?.hasToken == true,
+                    onRefresh = {
+                        viewModel.refreshStats(settings, activeAccount, force = true)
+                    },
+                )
+            }
+
+            if (message.isNotBlank()) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(
+                            text = message,
+                            modifier = Modifier.padding(14.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+
+            item {
                 AccountCard(
                     accounts = accounts,
                     activeId = activeAccount?.id,
@@ -163,6 +205,7 @@ fun YunRunScreen(container: AppContainer) {
                     onSelect = { viewModel.selectAccount(settings, it) },
                     onVerify = viewModel::verify,
                     onVerifyAll = viewModel::verifyAll,
+                    onReloginAll = viewModel::reloginAll,
                     onDelete = viewModel::deleteAccount,
                     onAddToken = { showTokenDialog = true },
                     onLogin = { showLoginDialog = true },
@@ -174,6 +217,8 @@ fun YunRunScreen(container: AppContainer) {
             item {
                 ConnectionCard(
                     settings = settings,
+                    connectivity = connectivity,
+                    running = running,
                     onChooseSchool = { showSchoolDialog = true },
                     onTest = viewModel::testConnectivity,
                     onAdvanced = { showAdvanced = !showAdvanced },
@@ -240,21 +285,6 @@ fun YunRunScreen(container: AppContainer) {
                 )
             }
 
-            if (message.isNotBlank()) {
-                item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Text(
-                            text = message,
-                            modifier = Modifier.padding(14.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
-
             item {
                 LogCard(logs = logs, onClear = viewModel::clearLogs)
             }
@@ -299,6 +329,187 @@ fun YunRunScreen(container: AppContainer) {
 }
 
 @Composable
+private fun YunStatsCard(
+    state: YunStatsUiState,
+    hasAccount: Boolean,
+    hasToken: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val stats = state.stats
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(accentBannerBrush())
+            .padding(18.dp),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "本学期运动统计",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = when {
+                            !hasAccount -> "登录或导入 Token 后显示"
+                            !hasToken -> "当前账号没有可用 Token"
+                            stats?.termLabel != null -> "当前学期 · ${stats?.termLabel}"
+                            else -> "运动次数 / 任务次数 / 有效次数"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.82f),
+                    )
+                }
+                if (state.loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = hasToken && !state.loading,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "刷新运动统计",
+                        tint = Color.White.copy(alpha = if (hasToken && !state.loading) 0.95f else 0.35f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            when {
+                !hasAccount -> Text(
+                    text = "登录或导入 Token 后，这里会显示本学期的运动次数、任务次数和有效次数。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+                !hasToken -> Text(
+                    text = "当前账号没有可用 Token；请先用学号登录或导入 Token。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+                stats != null -> {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        YunMetric(label = "运动次数", value = stats.runCount)
+                        YunMetric(label = "任务次数", value = stats.targetCount)
+                        YunMetric(label = "有效次数", value = stats.validCount)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val target = stats.targetCount
+                    val valid = stats.validCount
+                    if (target != null && target > 0 && valid != null) {
+                        val progress = (valid.toFloat() / target).coerceIn(0f, 1f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "有效 $valid / 任务 $target 次",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = "${(progress * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.82f),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.25f),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    val mileage = listOfNotNull(
+                        stats.totalMileageKm?.let { "累计 ${formatDistance(it)} km" },
+                        stats.todayMileageKm?.let { "今日 ${formatDistance(it)} km" },
+                    ).joinToString(" · ")
+                    if (mileage.isNotBlank()) {
+                        Text(
+                            text = mileage,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.82f),
+                        )
+                    }
+                    stats.partialError?.let { error ->
+                        Text(
+                            text = "运动次数未获取：$error",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.78f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                state.error != null -> {
+                    Text(
+                        text = "统计获取失败：${state.error}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TextButton(
+                        onClick = onRefresh,
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                    ) { Text("重试") }
+                }
+                state.loading -> Text(
+                    text = "正在读取本学期统计…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+                else -> Text(
+                    text = "点右上角刷新读取本学期统计。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.YunMetric(label: String, value: Int?) {
+    Column(
+        modifier = Modifier.weight(1f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = value?.toString() ?: "—",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.82f),
+        )
+    }
+}
+
+private fun formatDistance(value: Double): String =
+    String.format(Locale.CHINA, "%.2f", value)
+
+@Composable
 private fun AccountCard(
     accounts: List<YunAccount>,
     activeId: String?,
@@ -307,12 +518,14 @@ private fun AccountCard(
     onSelect: (YunAccount) -> Unit,
     onVerify: (YunAccount) -> Unit,
     onVerifyAll: () -> Unit,
+    onReloginAll: () -> Unit,
     onDelete: (YunAccount) -> Unit,
     onAddToken: () -> Unit,
     onLogin: () -> Unit,
     onRunActive: () -> Unit,
     onRunAll: () -> Unit,
 ) {
+    val hasCredentials = accounts.any { it.username.isNotBlank() && it.password.isNotBlank() }
     YunCard(title = "账号与 Token", icon = Icons.Rounded.Key) {
         if (accounts.isEmpty()) {
             Text(
@@ -354,14 +567,36 @@ private fun AccountCard(
                 Text("导入 Token")
             }
         }
-        OutlinedButton(
-            onClick = onVerifyAll,
-            enabled = accounts.isNotEmpty() && !verifyingAll,
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Rounded.CheckCircle, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
-            Text(if (verifyingAll) "正在验证全部 Token…" else "验证全部 Token")
+            OutlinedButton(
+                onClick = onReloginAll,
+                enabled = hasCredentials && !running,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Rounded.Login, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text("一键重登")
+            }
+            OutlinedButton(
+                onClick = onVerifyAll,
+                enabled = accounts.any { it.hasToken } && !verifyingAll && !running,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text(if (verifyingAll) "验证中…" else "全部验证")
+            }
+        }
+        if (accounts.isNotEmpty() && !hasCredentials) {
+            Text(
+                text = "一键重登只适用于用学号密码保存的账号；Token 导入的账号需要重新导入或使用学号登录。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
@@ -424,6 +659,8 @@ private fun AccountRow(
 @Composable
 private fun ConnectionCard(
     settings: YunSettings,
+    connectivity: YunConnectivityResult?,
+    running: Boolean,
     onChooseSchool: () -> Unit,
     onTest: () -> Unit,
     onAdvanced: () -> Unit,
@@ -431,26 +668,79 @@ private fun ConnectionCard(
     YunCard(title = "学校与连通性", icon = Icons.Rounded.School) {
         InfoRow("学校", settings.schoolName)
         InfoRow("服务器", settings.host)
-        InfoRow("schoolId", settings.schoolId)
-        if (settings.host.contains("210.45.246.53")) {
-            Text(
-                "合工大服务器通常需要校园网或学校 VPN；当前手机使用流量时无法直连。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onChooseSchool, modifier = Modifier.weight(1f)) {
+        InfoRow("学校 ID", settings.schoolId)
+        Text(
+            text = "服务器地址采用官方学校列表当前给出的地址。检测只读：依次检查 DNS、TCP、HTTP 网关，有 Token 时再调用一次接口。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = onChooseSchool,
+                enabled = !running,
+                modifier = Modifier.weight(1f),
+            ) {
                 Text("选择学校")
             }
-            OutlinedButton(onClick = onTest, modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = onTest,
+                enabled = !running,
+                modifier = Modifier.weight(1f),
+            ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
                 Text("连通检测")
             }
         }
-        TextButton(onClick = onAdvanced) { Text("高级参数") }
+        TextButton(onClick = onAdvanced, enabled = !running) { Text("高级参数") }
+        connectivity?.let { result ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (result.ok) "最近一次检测 · 网络层可达" else "最近一次检测 · 网络层未通过",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (result.ok) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.error,
+            )
+            result.steps.forEach { step ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        imageVector = if (step.ok) Icons.Rounded.CheckCircle
+                        else Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = if (step.ok) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(step.title, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            text = step.detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (result.steps.isEmpty()) {
+                Text(
+                    text = result.message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
     }
 }
 

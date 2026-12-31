@@ -69,3 +69,21 @@ fun JSONObject.optStringFlexible(name: String, fallback: String = ""): String {
     val value = opt(name) ?: return fallback
     return value.toString()
 }
+
+fun JSONObject.optIntOrNull(name: String): Int? {
+    val value = opt(name) ?: return null
+    return when (value) {
+        is Number -> value.toInt()
+        is String -> value.toDoubleOrNull()?.toInt()
+        else -> null
+    }
+}
+
+fun JSONObject.optDoubleOrNull(name: String): Double? {
+    val value = opt(name) ?: return null
+    return when (value) {
+        is Number -> value.toDouble()
+        is String -> value.toDoubleOrNull()
+        else -> null
+    }
+}

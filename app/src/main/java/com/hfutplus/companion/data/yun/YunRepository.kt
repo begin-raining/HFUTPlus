@@ -189,19 +189,11 @@ class YunRepository(
                     }
                 }
             }.getOrElse {
-                val raw = it.message ?: it.javaClass.simpleName
-                val friendly = if (
-                    raw.contains("Failed to connect", ignoreCase = true) ||
-                    raw.contains("timeout", ignoreCase = true) ||
-                    raw.contains("ConnectException", ignoreCase = true) ||
-                    raw.contains("No route to host", ignoreCase = true) ||
-                    raw.contains("EHOSTUNREACH", ignoreCase = true)
-                ) {
-                    "无法连接学校服务器，请连接校园网/学校 VPN 后重试（$raw）"
-                } else {
-                    raw
-                }
-                YunVerifyResult(account, "error", friendly)
+                YunVerifyResult(
+                    account,
+                    "error",
+                    friendlyYunError(it.message ?: it.javaClass.simpleName),
+                )
             }
             accountStore.updateStatus(account.id, result.status, result.message)
             logStore.append("验证 ${account.label}：${result.message}")
@@ -213,31 +205,78 @@ class YunRepository(
             accounts().map { verifyAccount(settings, it) }
         }
 
+    /**
+     * 用已保存的学号/密码重新登录并验证。登录会覆盖该账号当前的 Token，
+     * 也可能让官方 App 的当前会话失效；不涉及 Token 导入的账号。
+     */
+    suspend fun reloginAccount(settings: YunSettings, account: YunAccount): YunVerifyResult =
+        withContext(Dispatchers.IO) {
+            if (account.username.isBlank() || account.password.isBlank()) {
+                throw YunApiException("${account.label} 没有保存学号/密码，无法重登")
+            }
+            logStore.append("开始重登 ${account.label}")
+            val refreshed = login(settings, account.label, account.username, account.password)
+            verifyAccount(settings, refreshed)
+        }
+
+    suspend fun reloginAll(settings: YunSettings): List<YunVerifyResult> =
+        withContext(Dispatchers.IO) {
+            accounts()
+                .filter { it.username.isNotBlank() && it.password.isNotBlank() }
+                .map { account ->
+                    runCatching { reloginAccount(settings, account) }.getOrElse {
+                        val message = "重登失败：${friendlyYunError(it.message ?: it.javaClass.simpleName)}"
+                        accountStore.updateStatus(account.id, "error", message)
+                        logStore.append("重登 ${account.label} 失败：$message")
+                        YunVerifyResult(account, "error", message)
+                    }
+                }
+        }
+
     suspend fun testConnectivity(settings: YunSettings): YunConnectivityResult =
         withContext(Dispatchers.IO) {
-            val tcp = YunConnectivity.probe(settings)
-            logStore.append("连通性检测：${tcp.message}")
-            if (!tcp.ok) return@withContext tcp
+            val probe = YunConnectivity.probe(settings)
+            if (!probe.ok) {
+                logStore.append("连通性检测：${probe.message}")
+                return@withContext probe
+            }
+            val steps = probe.steps.toMutableList()
             val account = activeAccount(settings)
             if (account == null || !account.hasToken) {
-                return@withContext tcp.copy(message = "${tcp.message}；未配置 token")
+                val message = "${probe.message}；未配置 Token，接口未检查"
+                logStore.append("连通性检测：$message")
+                return@withContext probe.copy(message = message)
             }
-            runCatching {
+            val result = runCatching {
                 val home = api(settings, account).getHomeRunInfo()
+                if (home.optInt("code", -1) != 200) {
+                    throw YunApiException(
+                        "返回 code=${home.optInt("code")}：${home.optString("msg", "接口错误")}",
+                    )
+                }
                 val info = home.optJSONObject("data")
                     ?.optJSONArray("cralist")
                     ?.optJSONObject(0)
                 val extra = if (info == null) {
-                    "token 有效，但没有进行中活动"
+                    "Token 有效，当前没有进行中的跑步活动"
                 } else {
                     "接口正常：${info.optString("raType")}"
                 }
-                tcp.copy(message = "${tcp.message}；$extra")
+                steps += YunConnectivityStep("云运动接口", true, extra)
+                probe.copy(
+                    message = "${probe.message}；$extra",
+                    steps = steps,
+                )
             }.getOrElse {
-                tcp.copy(
-                    message = "${tcp.message}；接口失败：${it.message ?: it.javaClass.simpleName}",
+                val detail = friendlyYunError(it.message ?: it.javaClass.simpleName)
+                steps += YunConnectivityStep("云运动接口", false, detail)
+                probe.copy(
+                    message = "${probe.message}；接口失败：$detail",
+                    steps = steps,
                 )
             }
+            logStore.append("连通性检测：${result.message}")
+            result
         }
 
     suspend fun runActive(settings: YunSettings, onLog: (String) -> Unit): Result<String> =
@@ -296,6 +335,18 @@ class YunRepository(
             logStore.append("账号 ${account.label} 失败：$message")
             settingsRepository.markRun("失败：${account.label} $message")
         }
+    }
+
+    suspend fun fetchMovementStats(
+        settings: YunSettings,
+        account: YunAccount,
+    ): YunMovementStats = withContext(Dispatchers.IO) {
+        runCatching {
+            YunHistoryRepository(context, routeStore, logStore)
+                .fetchMovementStats(settings, account)
+        }.onFailure {
+            logStore.append("统计获取失败：${it.message ?: it.javaClass.simpleName}")
+        }.getOrThrow()
     }
 
     suspend fun captureLatestRoute(

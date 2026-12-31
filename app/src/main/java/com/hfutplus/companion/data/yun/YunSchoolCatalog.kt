@@ -9,7 +9,8 @@ data class YunSchool(
 
 object YunSchoolCatalog {
     val all: List<YunSchool> = listOf(
-        YunSchool("合肥工业大学", "http://210.45.246.53:8080", "100", "appLoginHGD"),
+        // 2027-01 官方学校列表返回的地址（8088 端口 + /m-api），公网可直连。
+        YunSchool("合肥工业大学", YunCrypto.DEFAULT_SCHOOL_HOST, "100", "appLoginHGD"),
         YunSchool("合肥大学", "http://210.45.88.131:9008/m-api", "112", "appLogin"),
         YunSchool("安徽大学", "https://sports.aiyyd.com:8000", "215", "appLogin"),
         YunSchool("安徽农业大学", "http://192.168.5.48:8080", "110", "appLogin"),

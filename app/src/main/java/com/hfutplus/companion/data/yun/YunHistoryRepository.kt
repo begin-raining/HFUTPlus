@@ -39,10 +39,7 @@ class YunHistoryRepository(
             "/run/listXnYearXqByStudentId",
             "".toByteArray(Charsets.UTF_8),
         )
-        val json = JSONObject(String(raw, Charsets.UTF_8))
-        if (json.optInt("code", -1) != 200) {
-            throw YunApiException(json.optString("msg", "学期列表获取失败"))
-        }
+        val json = jsonFromRaw(raw, "学期列表获取失败")
         val array = json.optJSONArray("data") ?: JSONArray()
         return buildList {
             for (i in 0 until array.length()) {
@@ -61,15 +58,7 @@ class YunHistoryRepository(
 
     fun listRuns(settings: YunSettings, account: YunAccount, term: YunTerm): List<YunRunSummary> {
         val api = api(settings, account)
-        val body = JSONObject().put("tableName", term.value).toString()
-        val raw = api.postBytes(
-            "/run/crsReocordInfoList",
-            body.toByteArray(Charsets.UTF_8),
-        )
-        val json = JSONObject(String(raw, Charsets.UTF_8))
-        if (json.optInt("code", -1) != 200) {
-            throw YunApiException(json.optString("msg", "历史记录获取失败"))
-        }
+        val json = fetchRecordList(api, term)
         val months = json.optJSONObject("data")?.optJSONArray("rank") ?: JSONArray()
         return buildList {
             for (m in 0 until months.length()) {
@@ -139,6 +128,85 @@ class YunHistoryRepository(
         val route = routeStore.saveDetail(detail, "历史_${run.id}")
         logStore.append("历史路线已保存：${route.name}（${route.detail}）")
         return YunRouteCaptureResult(route, term, run)
+    }
+
+    /**
+     * 云运动首页/官方小程序展示的三项计数：
+     * - 运动次数：当前学期历史记录里的 sumNumber；
+     * - 任务次数：getHomeRunInfo 的 raTargetNum；
+     * - 有效次数：getHomeRunInfo 的 qualifiedCount。
+     * 统计字段和学期历史都来自本人账号，写入日志时不包含密码或 Token。
+     */
+    fun fetchMovementStats(settings: YunSettings, account: YunAccount): YunMovementStats {
+        val api = api(settings, account)
+        val home = api.getHomeRunInfo()
+        if (home.optInt("code", -1) != 200) {
+            throw YunApiException(home.optString("msg", "运动统计获取失败"))
+        }
+        val homeStats = parseYunHomeStats(home.optJSONObject("data") ?: JSONObject())
+        var termLabel: String? = null
+        var termSummary: YunTermSummary? = null
+        var partialError: String? = null
+        val termsResult = runCatching { listTerms(settings, account) }
+        termsResult.onFailure {
+            partialError = friendlyYunError(it.message ?: it.javaClass.simpleName)
+        }
+        val term = termsResult.getOrNull()?.firstOrNull()
+        if (term != null) {
+            termLabel = term.label
+            val summaryResult = runCatching {
+                val list = fetchRecordList(api, term)
+                parseYunTermSummary(list.optJSONObject("data") ?: JSONObject())
+            }
+            summaryResult.onSuccess { termSummary = it }
+            summaryResult.onFailure {
+                partialError = friendlyYunError(it.message ?: it.javaClass.simpleName)
+            }
+        } else if (partialError == null) {
+            partialError = "没有可用的学期历史记录"
+        }
+        partialError?.let { logStore.append("运动次数未获取：$it") }
+        val stats = YunMovementStats(
+            runCount = termSummary?.runCount,
+            targetCount = homeStats.targetCount,
+            validCount = homeStats.validCount,
+            totalMileageKm = homeStats.totalMileageKm ?: termSummary?.totalMileageKm,
+            todayMileageKm = homeStats.todayMileageKm,
+            termLabel = termLabel,
+            partialError = partialError,
+        )
+        logStore.append(
+            "统计：运动 ${stats.runCount ?: "-"} 次 · 任务 ${stats.targetCount ?: "-"} 次 · " +
+                "有效 ${stats.validCount ?: "-"} 次",
+        )
+        return stats
+    }
+
+    private fun fetchRecordList(api: YunApi, term: YunTerm): JSONObject {
+        val body = JSONObject().put("tableName", term.value).toString()
+        val raw = api.postBytes(
+            "/run/crsReocordInfoList",
+            body.toByteArray(Charsets.UTF_8),
+        )
+        return jsonFromRaw(raw, "历史记录获取失败")
+    }
+
+    /** 有些响应在 SM4 解密后仍是 gzip；如果首字节是 gzip magic，先解压再解析。 */
+    private fun jsonFromRaw(raw: ByteArray, errorMessage: String): JSONObject {
+        val unwrapped = if (
+            raw.size > 2 &&
+            (raw[0].toInt() and 0xFF) == 0x1F &&
+            (raw[1].toInt() and 0xFF) == 0x8B
+        ) {
+            gunzip(raw)
+        } else {
+            raw
+        }
+        val json = JSONObject(String(unwrapped, Charsets.UTF_8))
+        if (json.optInt("code", -1) != 200) {
+            throw YunApiException(json.optString("msg", errorMessage))
+        }
+        return json
     }
 
     private fun api(settings: YunSettings, account: YunAccount) = YunApi(

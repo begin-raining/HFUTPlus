@@ -5,17 +5,27 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hfutplus.companion.data.yun.YunAccount
+import com.hfutplus.companion.data.yun.YunConnectivityResult
 import com.hfutplus.companion.data.yun.YunCrypto
+import com.hfutplus.companion.data.yun.YunMovementStats
 import com.hfutplus.companion.data.yun.YunRepository
 import com.hfutplus.companion.data.yun.YunRouteItem
 import com.hfutplus.companion.data.yun.YunScheduleScheduler
 import com.hfutplus.companion.data.yun.YunSchool
 import com.hfutplus.companion.data.yun.YunSettings
+import com.hfutplus.companion.data.yun.friendlyYunError
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class YunStatsUiState(
+    val loading: Boolean = false,
+    val stats: YunMovementStats? = null,
+    val error: String? = null,
+)
 
 class YunRunViewModel(private val repository: YunRepository) : ViewModel() {
     val settings = repository.settings.stateIn(
@@ -40,6 +50,15 @@ class YunRunViewModel(private val repository: YunRepository) : ViewModel() {
     private val _message = MutableStateFlow("")
     val message = _message.asStateFlow()
 
+    private val _connectivity = MutableStateFlow<YunConnectivityResult?>(null)
+    val connectivity = _connectivity.asStateFlow()
+
+    private val _stats = MutableStateFlow(YunStatsUiState())
+    val stats = _stats.asStateFlow()
+
+    private var statsJob: Job? = null
+    private var statsKey: String? = null
+
     fun refreshAccounts() {
         _accounts.value = repository.accounts()
     }
@@ -54,6 +73,7 @@ class YunRunViewModel(private val repository: YunRepository) : ViewModel() {
     fun saveSettings(settings: YunSettings) {
         viewModelScope.launch {
             repository.saveSettings(settings)
+            _connectivity.value = null
             _message.value = if (settings.scheduleEnabled) {
                 "已保存；下次：${YunScheduleScheduler.describeNext(settings)}"
             } else {
@@ -99,20 +119,83 @@ class YunRunViewModel(private val repository: YunRepository) : ViewModel() {
                     _message.value = "登录成功：${it.label}"
                 }
                 .onFailure {
-                    val raw = it.message ?: it.javaClass.simpleName
-                    _message.value = if (
-                        raw.contains("Failed to connect", ignoreCase = true) ||
-                        raw.contains("timeout", ignoreCase = true) ||
-                        raw.contains("ConnectException", ignoreCase = true) ||
-                        raw.contains("No route to host", ignoreCase = true) ||
-                        raw.contains("EHOSTUNREACH", ignoreCase = true)
-                    ) {
-                        "登录失败：无法连接学校服务器，请连接校园网/学校 VPN 后重试"
-                    } else {
-                        "登录失败：$raw"
-                    }
+                    _message.value =
+                        "登录失败：${friendlyYunError(it.message ?: it.javaClass.simpleName)}"
                 }
             _running.value = false
+        }
+    }
+
+    /**
+     * 用已保存的学号/密码一键重新登录全部有凭证的账号。Token 导入的账号没有
+     * 密码，会被跳过；结果中不打印密码或 Token。
+     */
+    fun reloginAll() {
+        if (_running.value) return
+        val candidates = accounts.value.count { it.username.isNotBlank() && it.password.isNotBlank() }
+        if (candidates == 0) {
+            _message.value = "没有保存学号/密码的账号，无法一键重登"
+            return
+        }
+        viewModelScope.launch {
+            _running.value = true
+            val results = repository.reloginAll(settings.value)
+            refreshAccounts()
+            val ok = results.count { it.ok }
+            val failures = results.filterNot { it.ok }
+                .joinToString("；") { "${it.account.label}: ${it.message}" }
+                .take(240)
+            _message.value = buildString {
+                append("一键重登完成：$ok/${results.size} 个账号有效")
+                if (failures.isNotBlank()) append("；$failures")
+            }
+            _running.value = false
+        }
+    }
+
+    fun refreshStats(
+        settings: YunSettings,
+        account: YunAccount?,
+        force: Boolean = false,
+    ) {
+        if (account == null || !account.hasToken) {
+            statsJob?.cancel()
+            statsJob = null
+            statsKey = null
+            _stats.value = YunStatsUiState()
+            return
+        }
+        val key = listOf(
+            account.id,
+            account.token.hashCode().toString(),
+            settings.host.trim(),
+            settings.loginUrl.trim(),
+        ).joinToString("|")
+        if (!force && key == statsKey && (_stats.value.loading || _stats.value.stats != null)) {
+            return
+        }
+        val keepStats = statsKey == key
+        statsJob?.cancel()
+        statsKey = key
+        _stats.value = YunStatsUiState(
+            loading = true,
+            stats = if (keepStats) _stats.value.stats else null,
+            error = null,
+        )
+        statsJob = viewModelScope.launch {
+            runCatching { repository.fetchMovementStats(settings, account) }
+                .onSuccess { result ->
+                    if (statsKey == key) {
+                        _stats.value = YunStatsUiState(stats = result)
+                    }
+                }
+                .onFailure { error ->
+                    if (statsKey == key) {
+                        _stats.value = YunStatsUiState(
+                            error = friendlyYunError(error.message ?: error.javaClass.simpleName),
+                        )
+                    }
+                }
         }
     }
 
@@ -141,9 +224,11 @@ class YunRunViewModel(private val repository: YunRepository) : ViewModel() {
     }
 
     fun testConnectivity() {
+        if (_running.value) return
         viewModelScope.launch {
             _running.value = true
             val result = repository.testConnectivity(settings.value)
+            _connectivity.value = result
             _message.value = result.message
             _running.value = false
         }
@@ -243,6 +328,7 @@ class YunRunViewModel(private val repository: YunRepository) : ViewModel() {
                     loginUrl = school.loginUrl,
                 ),
             )
+            _connectivity.value = null
             _message.value = "学校：${school.name}（${school.host}）"
         }
     }

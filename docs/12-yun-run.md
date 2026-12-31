@@ -10,7 +10,7 @@ app/src/main/java/com/hfutplus/companion/data/yun/
 app/src/main/assets/yun/tasklist_1.json
 ```
 
-协议基线来自 `com.itzaonehax.yun` 1.3.9 的 `yun/core/crypto.pyc`、`api.pyc`、`login.pyc`、`history.pyc`，已改写为 Kotlin，不引入 Chaquopy。
+协议基线来自 `com.itzaonehax.yun` 1.3.9 的 `yun/core/crypto.pyc`、`api.pyc`、`login.pyc`、`history.pyc`，已改写为 Kotlin，不引入 Chaquopy。v0.18.0 又对照了官方学校列表接口（2027-01-01）和公开的协议实现，修正了合工大服务器地址与统计字段解析。
 
 ## 协议
 
@@ -21,6 +21,7 @@ app/src/main/assets/yun/tasklist_1.json
 - `/run/splitPointCheating` 的明文先 gzip，再 SM4
 - 响应同样用本次请求的 SM4 key 解密
 - 历史明细：`gzip(SM4(JSON))`，通过 `YunApi.postBytes()` 保留原始 gzip 字节
+- 学期列表与历史列表的 SM4 明文也可能是 gzip；`YunHistoryRepository` 解析前检查 gzip magic，兼容两种返回
 
 实现文件：
 
@@ -30,12 +31,28 @@ YunApi.kt             default_post / login / start / split / finish / postBytes
 YunRunEngine.kt       start -> splitPointCheating -> finish
 YunTaskLoader.kt      读取 asset 或本地 tasklist
 YunAccountStore.kt    多账号（Keystore AES-GCM）
-YunHistoryRepository.kt  历史记录 -> 路线
+YunHistoryRepository.kt  历史记录、路线与运动统计
+YunStats.kt           运动次数 / 任务次数 / 有效次数解析
+YunErrors.kt          网络错误文案（不断言必须校园网）
 YunRouteStore.kt      内置 + 本地路线库
 YunLogStore.kt        最近 300 行运行日志
 YunSchoolCatalog.kt   学校目录
-YunConnectivity.kt    DNS / TCP 连通性检测
+YunConnectivity.kt    DNS / TCP / HTTP 网关连通性检测
 ```
+
+## 运动统计
+
+“跑步”页顶部是“本学期运动统计”渐变卡片，显示三项：
+
+| 显示 | 来源 | 说明 |
+|---|---|---|
+| 运动次数 | `/run/crsReocordInfoList` 的 `data.sumNumber` | 当前学期记录数；接口缺字段时为 `—` |
+| 任务次数 | `/run/getHomeRunInfo` 的 `raTargetNum`（顶层或 `cralist[0]`） | 本学期目标次数 |
+| 有效次数 | `/run/getHomeRunInfo` 的 `qualifiedCount` | 有效/合格次数 |
+
+同时显示 `qualifiedCount / raTargetNum` 的进度条、累计里程（`totalMileage`）和今日距离（`distance`）。打开页面/切换账号/重登后自动刷新，右上角按钮可手动刷新。若首页成功但学期历史失败，有效/任务次数仍显示，运动次数显示 `—` 并提示未获取原因。
+
+统计请求只读；日志只写次数和失败原因，不写密码、Token 或付款数据。
 
 ## 多账号与验证
 
@@ -47,25 +64,40 @@ YunConnectivity.kt    DNS / TCP 连通性检测
   - `no_activity`：token 有效但没有活动
   - `invalid`：服务端明确返回无效
   - `error`：网络/解析异常
-- “验证全部 Token”会逐个验证并刷新状态。
-- 定时任务默认执行全部已启用账号。
+- “验证全部”会逐个验证并刷新状态。
+- “一键重登”：对已保存学号/密码的账号逐个重新登录（`/login/appLoginHGD`），更新 Token 后再验证；Token 导入的账号没有密码，会跳过并提示。重登可能使官方 App 当前会话失效。
+- 定时任务默认执行全部已启用账号（v0.9 起已有，v0.18.0 未扩展）。
 
 ## 学校与连通性
 
 `YunSchoolCatalog` 内置常用学校：
 
 ```text
-合肥工业大学  http://210.45.246.53:8080  id=100  appLoginHGD
-合肥大学      http://210.45.88.131:9008/m-api id=112
+合肥工业大学  http://210.45.246.53:8088/m-api  id=100  appLoginHGD
+合肥大学      http://210.45.88.131:9008/m-api  id=112
 安徽大学、安徽农业大学、安徽建筑大学、安徽师范大学...
 ```
 
-“连通检测”做两件事：
+2027-01-01 查询官方学校列表（`https://sports.aiyyd.com:9011/api/app/schoolList`）得到合工大：
 
-1. DNS 解析 + TCP 连接 `host:port`
-2. 有 token 时再调用 `/run/getHomeRunInfo` 验证接口
+```text
+schoolName=合肥工业大学
+schoolCode=100
+schoolUrl=http://210.45.246.53:8088/m-api/
+schoolId=100
+loginIsInputBox=Y
+```
 
-合工大 `210.45.246.53:8080` 在当前公网环境不可达；需要校园网或学校 VPN。界面会直接提示。
+旧版本默认保存的 `http://210.45.246.53:8080` 是过期入口；v0.18.0 启动读取 `YunSettings` 时会把“旧默认地址”自动迁移到新的 `8088/m-api`，用户自己填的其他地址不改。API 路径因此变成 `/m-api/login/appLoginHGD`、`/m-api/run/getHomeRunInfo` 等。
+
+“连通检测”做这些只读步骤，并把每一步的结果直接展示在卡片里：
+
+1. DNS 解析（地址个数与耗时）
+2. TCP 连接 `host:port`
+3. HTTP 网关（GET 服务器根路径；带与真实请求一致的 `version` 头，200–499 视为可达）
+4. 有 Token 时再调用 `/run/getHomeRunInfo`；没有 Token 时只提示“接口未检查”
+
+错误提示只陈述实际失败层和异常，不再写“合工大需要校园网/学校 VPN”。不同网络下结果可能不同；请以页面显示的 DNS/TCP/HTTP 结果为准。开发机 2027-01-01 探测：`210.45.246.53:8088` 可达，旧 `8080` 超时。
 
 ## 两种跑步模式
 
@@ -130,18 +162,20 @@ yun_logs.xml
 ## 使用步骤
 
 1. 打开“跑步”Tab。
-2. 点“选择学校”，确认 host / schoolId / 登录路径。
-3. 点“连通检测”。如果合工大提示连接失败，先连接校园网/学校 VPN。
+2. 点“选择学校”，确认 host / schoolId / 登录路径。合工大默认使用 `8088/m-api`。
+3. 点“连通检测”。如果失败，按卡片里 DNS / TCP / HTTP / 接口的具体失败步骤排查网络、代理或自定义地址；不要默认认为必须连校园网。
 4. “导入 Token”或“学号登录”添加账号。
-5. 点“验证”或“验证全部 Token”。
-6. 选择快速模式或路线模式；路线模式可在路线库选择。
-7. 选择周几、时分，打开“启用定时任务”。
-8. 点“保存并应用定时”。
-9. 首次使用 Android 12+ 时，点“允许精确闹钟”。
+5. 查看顶部“本学期运动统计”；点右上角可刷新。登录失效时点“一键重登”（需要保存过学号/密码）。
+6. 点账号行的“验证”或“全部验证”。
+7. 选择快速模式或路线模式；路线模式可在路线库选择。
+8. 选择周几、时分，打开“启用定时任务”。
+9. 点“保存并应用定时”。
+10. 首次使用 Android 12+ 时，点“允许精确闹钟”。
 
 ## 限制
 
-- 只内置了合工大翡翠湖 `tasklist_1.json`，其他校区需要替换/新增路线。
+- 只内置了合工大翡翠湖 `tasklist_1.json`，其他校区需要替换/新增路线；v0.18.0 按既有安全边界**没有新增多路线库**。
 - 服务端可能对配速、步频、点位数量做校验。
-- 定时依赖系统闹钟与 WorkManager；国产 ROM 需要允许自启动和后台运行。
+- 定时依赖系统闹钟与 WorkManager；国产 ROM 需要允许自启动和后台运行。该能力从 v0.9 保留，v0.18.0 没有扩展自动执行/定时逻辑。
 - 仅用于本人账号和授权环境。
+- 真实学号登录、真实学期统计和真机 UI 验收未完成（开发期间 V2154A 不在 adb 设备列表中）；已用非真实学号的协议探针对服务器做过只读/登录参数验证（服务器返回“该账号不存在”，说明地址、版本、签名和加密请求体被接受），并用公开字段定义与官方学校列表核对了接口。

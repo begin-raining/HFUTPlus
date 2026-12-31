@@ -34,6 +34,32 @@ class YunCryptoTest {
     }
 
     @Test
+    fun legacyHfutHostMigratesToCurrentOfficialHost() {
+        assertEquals(
+            "http://210.45.246.53:8088/m-api",
+            YunCrypto.migrateLegacyHost("http://210.45.246.53:8080/"),
+        )
+        assertEquals(
+            "http://210.45.246.53:8088/m-api",
+            YunCrypto.migrateLegacyHost(" http://210.45.246.53:8080 "),
+        )
+        assertEquals(
+            "https://custom.example/m-api",
+            YunCrypto.migrateLegacyHost("https://custom.example/m-api"),
+        )
+        assertEquals(null, YunCrypto.migrateLegacyHost(null))
+        assertEquals(null, YunCrypto.migrateLegacyHost("   "))
+    }
+
+    @Test
+    fun customHostIsPreserved() {
+        assertEquals(
+            "http://210.45.246.53:9000/custom",
+            YunCrypto.migrateLegacyHost("http://210.45.246.53:9000/custom"),
+        )
+    }
+
+    @Test
     fun sm2OutputIsUncompressedBase64() {
         val encoded = YunCrypto.sm2Encrypt("JXhWGZjmhhXN+nt8nLpNxA==")
         val raw = Base64.getDecoder().decode(encoded)
