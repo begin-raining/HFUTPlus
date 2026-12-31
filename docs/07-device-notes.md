@@ -76,6 +76,9 @@
 - v0.16.0 回退注意：数据库已升级到 v3，直接安装 v0.15.0 会因 Room 版本回退无法打开；回退需备份/接受清空数据。
 - v0.16.0 发布：GitHub Release `v0.16.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；APK 的 SHA-256 digest 为 `sha256:27451522241a51c3098ddf8e38e4a46067cf8a13ae382eadea2b50252d5399d5`，`draft=false`、`prerelease=false`，为 latest release。
 - 本机 Android 模拟器 `hfut_test` 本次仍无法启动（一直 offline），相关尝试产生的 `crashpad_handler`/模拟器进程已全部清理；后面只用真机验收。
+- v0.17.0（2027-01-01）自动验证：`assembleDebug`、`testDebugUnitTest` 39 项、`lintDebug` 全部通过；APK `versionCode=21`、`versionName=0.17.0`，签名证书 SHA-256 与旧版一致（`048638f5f2c0120b312e4df611cc4ba7b1989d128232f014ccf190b424837d64`）。
+- v0.17.0 真机验收未完成：开发期间 V2154A 未出现在 `adb devices` 中，Windows 只识别到 USB 光驱/复合设备，ADB 接口随后消失；无法覆盖安装或操作页面。首次引导、设置指南、通知权限弹窗、跨页滚动、重看引导返回等交互待手机恢复 USB 调试后补验；CHANGELOG、Release 说明和待办清单均已标注这个缺口。
+- v0.17.0 发布：GitHub Release `v0.17.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；APK 的 SHA-256 digest 为 `sha256:15f09e67af9600537370549328145daef8e411dac6699dbb2e0b4ba86415819c`，`draft=false`、`prerelease=false`，为 latest release。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
