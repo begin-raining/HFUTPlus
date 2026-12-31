@@ -66,6 +66,7 @@
 - v0.15.0 付款码：从首页快捷服务和“我的 → 校园卡”均能成功进入；本人慧新易校账号返回了 20 位动态码并生成二维码，页面显示余额和倒计时。等待 60 秒以上后码发生变化；付款码页面窗口属性包含 `SECURE` 标志，退出后恢复；退出后 `logcat` 中未检索到 20 位连续数字。尚未在真实校园卡终端上完成消费验证，批次用完后的自动重新获取也未等待 20 分钟实测。
 - v0.15.0 自动更新检测：启动应用后 `update_check` 中出现 `last_check_epoch_millis`，说明前台自动检查已执行；当前仓库最新 Release 不高于本版，因此没有“发现新版本”小圆点可验证，下载/安装流程沿用 v0.13.0 的已验证实现。
 - v0.15.0 运行期间未在 `logcat` 中发现 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR；最终把手机停在首页顶部。
+- v0.15.0 发布：GitHub Release `v0.15.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；`app-debug.apk` 的 SHA-256 digest 为 `sha256:48926a42381893647da34ed9fa083df70f4d622746d8d3aebc4364c09e572645`，release 的 `draft=false`、`prerelease=false`，并已成为 latest release。
 - 本机 Android 模拟器 `hfut_test` 本次仍无法启动（一直 offline），相关尝试产生的 `crashpad_handler`/模拟器进程已全部清理；后面只用真机验收。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
