@@ -104,6 +104,16 @@
   - 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `40ba6bbbc584ca1c0f9208164c2f0a7f72b2d7801444ce1c744b07b5baeef78c`，与本版构建 APK 一致（`versionCode=24`、`versionName=0.19.0`）。
   - v0.19.0 发布：GitHub Release `v0.19.0` 已创建，`app-debug.apk`（26,439,807 字节，digest `sha256:40ba6bbbc584ca1c0f9208164c2f0a7f72b2d7801444ce1c744b07b5baeef78c`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.19.0`。
   - 当前版本直接访问 HTTPS CAS 与教务服务；`jxglstu.hfut.edu.cn` 只提供 HTTP，已仅在 network security config 中对这个域允许明文。WebVPN 兜底、考试安排读取和验证码自动识别尚未接入。
+- v0.20.0 考试安排同步（2027-01-01，V2154A / Android 14）：从 v0.19.0（versionCode 24）覆盖安装到 v0.20.0（versionCode 25），未卸载、未清数据。
+  - 真实加密会话直接读取 EAMS 考试表格，得到 5 场考试（2 场已结束、3 场待考）；读取结果页显示完整课程、日期时间、考场、楼宇、校区，本地 0 场 → 导入后 5 场。
+  - 确认导入后“倒数日”显示 3 条待考（11/12/13 天后）、2 条“已过去”和“教务”标签；标题使用课程名，副标题为“考试 · 时间 · 地点”。
+  - 导入前添加的 1 条手动倒数日保留；测试结束后已删除。自定义某场考试为绿色并置顶后再次读取不产生差异，随后恢复默认橙色和未置顶。
+  - 重复读取显示“读取结果与本机考试倒数日一致，无需导入”，确认按钮禁用。
+  - 强制停止后冷启动，5 条考试倒数日和加密会话仍在；再次打开考试页可自动读取。
+  - “我的 → 教务同步”卡片显示“课表”“考试”两个入口，以及上次课表导入、上次考试导入时间。首页最近倒数日显示考试标题、时间地点和还剩天数。
+  - 数据库仍为 16 门课 / 30 个时间段，todos 6 条（1 条已完成），无 `room="null"`；`logcat` crash buffer 为空。
+  - 本次没有再次执行退出登录后的验证码重新登录；考试读取复用 v0.19.0 登录后的会话，CAS 登录代码未改动。真实页面 5 行全部解析成功，“跳过无法解析行”只由单测覆盖。
+  - 自动验证：`testDebugUnitTest` 70 项、`lintDebug`、`assembleDebug` 通过。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。

@@ -43,6 +43,8 @@ data class PortalSessionInfo(
     val lastSyncAtMillis: Long? = null,
     val lastSemesterName: String? = null,
     val lastCourseCount: Int? = null,
+    val lastExamSyncAtMillis: Long? = null,
+    val lastExamCount: Int? = null,
 )
 
 class PortalAuthException(message: String) : Exception(message)

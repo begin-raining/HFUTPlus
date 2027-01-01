@@ -65,7 +65,25 @@ class EamsClient(
         )
     }
 
-    private fun get(url: HttpUrl, referer: String?): String {
+    /**
+     * 当前批次考试安排。页面是 HTML 表格，不提供学期参数；教务返回的是
+     * 当前学期已公布的场次（可能包含已经结束的考试）。
+     */
+    fun fetchExamArrangement(): PortalExamCandidate {
+        val url = "${PortalCasClient.EAMS_BASE}/for-std/exam-arrange".toHttpUrl()
+        val page = get(
+            url = url,
+            referer = "${PortalCasClient.EAMS_BASE}/home",
+            failureLabel = "教务考试安排读取失败",
+        )
+        return EamsExamParser.parse(page)
+    }
+
+    private fun get(
+        url: HttpUrl,
+        referer: String?,
+        failureLabel: String = "教务页面读取失败",
+    ): String {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
@@ -75,6 +93,9 @@ class EamsClient(
         return execute(request) { response ->
             val body = response.body?.string().orEmpty()
             ensureEamsPage(response.request.url, response.code, body)
+            if (response.code !in 200..299) {
+                throw PortalNetworkException("$failureLabel（HTTP ${response.code}）")
+            }
             body
         }
     }

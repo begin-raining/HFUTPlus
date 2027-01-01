@@ -16,8 +16,8 @@ android {
         applicationId = "com.hfutplus.companion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.19.0"
+        versionCode = 25
+        versionName = "0.20.0"
 
         // 应用内更新读取这个公开仓库的 GitHub Releases。换成“公开更新仓库”时只改这里。
         buildConfigField("String", "UPDATE_REPO", "\"begin-raining/HFUTPlus\"")
@@ -96,6 +96,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.bouncycastle.provider)
     implementation(libs.zxing.core)
+    implementation(libs.jsoup)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

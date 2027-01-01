@@ -83,6 +83,20 @@ class PortalRepository(context: Context) {
             }
         }
 
+    /** 只读取当前批次的考试安排；不提交、不改动教务数据。 */
+    suspend fun fetchExams(): PortalExamCandidate = withContext(Dispatchers.IO) {
+        try {
+            casClient.ensureEamsSession()
+            sessionStore.saveCookies(cookieJar.snapshot())
+            val candidate = eamsClient.fetchExamArrangement()
+            sessionStore.saveCookies(cookieJar.snapshot())
+            candidate
+        } catch (error: PortalSessionExpiredException) {
+            invalidateSession()
+            throw error
+        }
+    }
+
     /** 导入成功后由 ViewModel 调用，记录“上次同步”摘要。 */
     fun markSynced(semesterName: String, courseCount: Int) {
         val now = System.currentTimeMillis()
@@ -92,6 +106,17 @@ class PortalRepository(context: Context) {
             lastSyncAtMillis = now,
             lastSemesterName = semesterName,
             lastCourseCount = courseCount,
+        )
+    }
+
+    /** 考试安排导入成功后记录时间与场次数；密码和考试明细都不保存到设置。 */
+    fun markExamSynced(examCount: Int) {
+        val now = System.currentTimeMillis()
+        sessionStore.saveLastExamSync(now, examCount)
+        _info.value = _info.value.copy(
+            hasSession = cookieJar.snapshot().isNotEmpty(),
+            lastExamSyncAtMillis = now,
+            lastExamCount = examCount,
         )
     }
 
@@ -121,6 +146,8 @@ class PortalRepository(context: Context) {
             lastSyncAtMillis = sessionStore.lastSyncAt(),
             lastSemesterName = sessionStore.lastSemesterName(),
             lastCourseCount = sessionStore.lastCourseCount(),
+            lastExamSyncAtMillis = sessionStore.lastExamSyncAt(),
+            lastExamCount = sessionStore.lastExamCount(),
         )
     }
 

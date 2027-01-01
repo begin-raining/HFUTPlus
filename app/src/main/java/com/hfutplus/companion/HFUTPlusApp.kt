@@ -51,6 +51,7 @@ import com.hfutplus.companion.feature.countdown.CountdownScreen
 import com.hfutplus.companion.feature.home.HomeScreen
 import com.hfutplus.companion.feature.onboarding.OnboardingScreen
 import com.hfutplus.companion.feature.onboarding.SetupGuideScreen
+import com.hfutplus.companion.feature.portal.PortalSyncMode
 import com.hfutplus.companion.feature.portal.PortalSyncScreen
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
@@ -85,6 +86,7 @@ fun HFUTPlusApp() {
     val currentRoute = backStackEntry?.destination?.route
     val fullScreen = currentRoute == "bills" || currentRoute == "countdown" ||
         currentRoute == "payment-code" || currentRoute == "portal-sync" ||
+        currentRoute == "portal-exam-sync" ||
         currentRoute?.startsWith("recharge") == true
     val updateState by container.updateRepository.state.collectAsStateWithLifecycle()
     val hasUpdateNotice = updateState is UpdateState.Available ||
@@ -100,6 +102,15 @@ fun HFUTPlusApp() {
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+    fun openCountdownFromSync() {
+        val previous = navController.previousBackStackEntry?.destination?.route
+        if (previous == "countdown") {
+            navController.popBackStack()
+        } else {
+            navController.popBackStack()
+            navController.navigate("countdown")
         }
     }
 
@@ -220,6 +231,7 @@ fun HFUTPlusApp() {
                         onOpenCountdown = { navController.navigate("countdown") },
                         onOpenPaymentCode = { navController.navigate("payment-code") },
                         onOpenPortalSync = { navController.navigate("portal-sync") },
+                        onOpenPortalExamSync = { navController.navigate("portal-exam-sync") },
                         onOpenOnboarding = { replayOnboarding = true },
                         onOpenSetupGuide = { replaySetupGuide = true },
                     )
@@ -227,11 +239,25 @@ fun HFUTPlusApp() {
                 composable("portal-sync") {
                     PortalSyncScreen(
                         container = container,
+                        mode = PortalSyncMode.TIMETABLE,
                         onBack = { navController.popBackStack() },
                         onOpenTimetable = {
                             navController.popBackStack()
                             openTab(Dest.TIMETABLE.route)
                         },
+                        onOpenCountdown = ::openCountdownFromSync,
+                    )
+                }
+                composable("portal-exam-sync") {
+                    PortalSyncScreen(
+                        container = container,
+                        mode = PortalSyncMode.EXAMS,
+                        onBack = { navController.popBackStack() },
+                        onOpenTimetable = {
+                            navController.popBackStack()
+                            openTab(Dest.TIMETABLE.route)
+                        },
+                        onOpenCountdown = ::openCountdownFromSync,
                     )
                 }
                 composable("bills") {
@@ -244,6 +270,7 @@ fun HFUTPlusApp() {
                     CountdownScreen(
                         container = container,
                         onBack = { navController.popBackStack() },
+                        onOpenPortalExamSync = { navController.navigate("portal-exam-sync") },
                     )
                 }
                 composable("payment-code") {

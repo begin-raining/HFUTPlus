@@ -134,6 +134,7 @@ fun SettingsScreen(
     onOpenCountdown: () -> Unit,
     onOpenPaymentCode: () -> Unit,
     onOpenPortalSync: () -> Unit,
+    onOpenPortalExamSync: () -> Unit,
     onOpenOnboarding: () -> Unit,
     onOpenSetupGuide: () -> Unit,
 ) {
@@ -324,8 +325,9 @@ fun SettingsScreen(
                         title = "教务同步",
                         icon = Icons.Rounded.CloudSync,
                         action = {
-                            TextButton(onClick = onOpenPortalSync) {
-                                Text(if (portalInfo.hasSession) "同步" else "登录")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = onOpenPortalSync) { Text("课表") }
+                                TextButton(onClick = onOpenPortalExamSync) { Text("考试") }
                             }
                         },
                     ) {
@@ -334,14 +336,21 @@ fun SettingsScreen(
                             if (portalInfo.hasSession) "已登录" else "未登录",
                         )
                         SettingRow(
-                            "上次导入",
+                            "上次课表导入",
                             portalInfo.lastSyncAtMillis?.let(::formatPortalTime) ?: "尚未导入",
+                        )
+                        SettingRow(
+                            "上次考试导入",
+                            portalInfo.lastExamSyncAtMillis?.let { at ->
+                                formatPortalTime(at) +
+                                    (portalInfo.lastExamCount?.let { " · $it 场" }.orEmpty())
+                            } ?: "尚未导入",
                         )
                         portalInfo.lastSemesterName?.let { name ->
                             SettingRow("最近学期", name)
                         }
                         Text(
-                            text = "读取本人教务系统课表，先预览差异再替换本地课表。密码不保存，登录会话加密保存。",
+                            text = "读取本人教务系统课表和考试安排，先预览差异再写入。课表替换本地课表，考试只更新“教务考试”倒数日；密码不保存。",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
@@ -579,7 +588,7 @@ fun SettingsScreen(
                 SettingsSection.ABOUT -> item {
                     SettingsCard(title = "关于", icon = Icons.Rounded.Info) {
                         SettingRow("应用", "HFUT+ 助手（个人学习项目）")
-                        SettingRow("数据", "首启导入 / 教务同步课表")
+                        SettingRow("数据", "首启导入 / 教务课表与考试")
                         Text(
                             text = "本项目不绕过学校登录、不内置他人账号、不重新分发原小程序资源。接入学校接口时使用你本人的会话。",
                             style = MaterialTheme.typography.labelSmall,

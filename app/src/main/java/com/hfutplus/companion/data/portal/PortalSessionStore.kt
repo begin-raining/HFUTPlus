@@ -7,7 +7,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * 教务登录会话只保存在本机。Cookie 与学号用 Keystore 加密，
- * 明文密码从不落盘。退出登录会清掉会话和同步元信息，保留学号用于下次预填。
+ * 明文密码从不落盘。退出登录只清 Cookie，保留学号与上次导入摘要；
+ * clearSession() 才会连同导入摘要一起清掉。
  */
 class PortalSessionStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -51,6 +52,17 @@ class PortalSessionStore(context: Context) {
 
     fun lastCourseCount(): Int? = prefs.getInt(KEY_LAST_COURSE_COUNT, -1).takeIf { it >= 0 }
 
+    fun saveLastExamSync(millis: Long, examCount: Int) {
+        prefs.edit()
+            .putLong(KEY_LAST_EXAM_SYNC, millis)
+            .putInt(KEY_LAST_EXAM_COUNT, examCount)
+            .apply()
+    }
+
+    fun lastExamSyncAt(): Long? = prefs.getLong(KEY_LAST_EXAM_SYNC, 0L).takeIf { it > 0L }
+
+    fun lastExamCount(): Int? = prefs.getInt(KEY_LAST_EXAM_COUNT, -1).takeIf { it >= 0 }
+
     /** 只清 Cookie，保留“上次导入”摘要；会话过期时使用。 */
     fun clearCookies() {
         prefs.edit().remove(KEY_COOKIES).commit()
@@ -63,6 +75,8 @@ class PortalSessionStore(context: Context) {
             .remove(KEY_LAST_SYNC)
             .remove(KEY_LAST_SEMESTER)
             .remove(KEY_LAST_COURSE_COUNT)
+            .remove(KEY_LAST_EXAM_SYNC)
+            .remove(KEY_LAST_EXAM_COUNT)
             .apply()
     }
 
@@ -74,5 +88,7 @@ class PortalSessionStore(context: Context) {
         const val KEY_LAST_SYNC = "last_sync"
         const val KEY_LAST_SEMESTER = "last_semester"
         const val KEY_LAST_COURSE_COUNT = "last_course_count"
+        const val KEY_LAST_EXAM_SYNC = "last_exam_sync"
+        const val KEY_LAST_EXAM_COUNT = "last_exam_count"
     }
 }

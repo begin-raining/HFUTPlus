@@ -68,7 +68,7 @@
 
 ## 未采用
 
-- WebVPN/验证码 OCR、成绩/考试、雨课堂、教务课表抓取。
+- WebVPN/验证码 OCR、成绩、图书馆、雨课堂（课表与考试后来通过直接访问 EAMS 的只读实现接入，见 [22-jiaowu-sync.md](22-jiaowu-sync.md)、[23-exam-sync.md](23-exam-sync.md)，不是 WebVPN 路径）。
 - 洗衣机完整下单/控制协议。
 - 任何来源不明的 APK 内嵌/自动代跑逻辑。
 - 未复制 HFUTBox 的 UI/CSS/JS 源码。

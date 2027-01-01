@@ -12,6 +12,7 @@
 | 后台 | WorkManager | 小组件刷新、后续提醒，兼容 Doze |
 | 小组件 | Glance | Compose 风格 App Widget |
 | 网络 | Retrofit + OkHttp + kotlinx.serialization | 主流、可替换、易写拦截器 |
+| HTML 解析 | Jsoup 1.18.3（MIT） | 解析教务/门户静态页面表格，不执行脚本 |
 | DI | 手写 `AppContainer` | 当前规模足够；学习者能看清依赖图 |
 
 ## 分层

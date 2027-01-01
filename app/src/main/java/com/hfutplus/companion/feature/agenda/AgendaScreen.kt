@@ -377,9 +377,13 @@ private fun MonthCountdownRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (item.pinned) "置顶倒数日" else "倒数日",
+                text = item.subtitle.ifBlank {
+                    if (item.pinned) "置顶倒数日" else "倒数日"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.width(8.dp))
