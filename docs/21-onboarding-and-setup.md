@@ -113,8 +113,9 @@ v0.17.0 补上了首次启动体验。目标不是把用户挡在表单前，而
 
 ## 验证状态
 
-- 自动验证：`assembleDebug`、`testDebugUnitTest`（39 项）、`lintDebug` 通过；新增 `SettingsFocusRequestStoreTest`。
-- 真机验收：**未完成**。开发期间 V2154A 的 ADB 连接不可用（电脑只识别到 USB 光驱/充电模式），无法覆盖安装和操作页面。因此首次启动引导、设置指南翻页、通知权限弹窗、跨页滚动、重看引导返回等交互仍待在真机上补验；本版没有数据库结构变更。
+- 自动验证（v0.17.0 发布时）：`assembleDebug`、`testDebugUnitTest`（39 项）、`lintDebug` 通过；新增 `SettingsFocusRequestStoreTest`。
+- 真机补验（2027-01-01，V2154A / Android 14，v0.18.1 包含 v0.17.0 引导代码且沿用同一实现）：从 v0.16.0 覆盖升级后，4 页首次引导、非首页 Back 回上一页、跳过、设置指南 4 步、单步 Back、跳过、通知权限弹窗与拒绝、学期步骤 CTA 跳转到“我的”学期卡片并滚动定位、设置状态卡、重看“新手引导/设置指南”关闭后回到原设置页均通过。脚本和返回栈没有丢失；v0.18.1 的测试总数为 49（含云运动相关测试）。
+- 真机验收期间未发现引导层触摸穿透问题；运行时无 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR。
 
 ## 边界与已知限制
 

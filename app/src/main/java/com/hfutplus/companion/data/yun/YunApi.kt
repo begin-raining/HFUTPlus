@@ -5,7 +5,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
 
 class YunApiException(message: String) : Exception(message)
 
@@ -165,7 +167,8 @@ class YunApi(
             .header("platform", "android")
             .header("Content-Type", "application/json; charset=utf-8")
             .header("Connection", "Keep-Alive")
-            .header("Accept-Encoding", "gzip")
+            // 不手动设置 Accept-Encoding：让 OkHttp 在透明 gzip 模式下自动解压响应。
+            // 如果手动写 Accept-Encoding: gzip，OkHttp 不会替我们解压，登录等接口就会得到二进制响应。
             .header("User-Agent", userAgent)
             .header("utc", utc.toString())
             .header("uuid", uuid)
@@ -183,9 +186,19 @@ class YunApi(
     }
 
     private fun decodeResponse(raw: ByteArray, sm4Key: String): ByteArray {
-        val text = raw.toString(Charsets.UTF_8).trim()
-        if (text.startsWith("{") || text.startsWith("[")) return raw
-        if (text.isBlank()) return raw
+        // 兜底：即使服务端无视 OkHttp 的协商仍然返回了 gzip，也先解开外层压缩。
+        val unwrapped = if (
+            raw.size > 2 &&
+            (raw[0].toInt() and 0xFF) == 0x1F &&
+            (raw[1].toInt() and 0xFF) == 0x8B
+        ) {
+            GZIPInputStream(ByteArrayInputStream(raw)).use { it.readBytes() }
+        } else {
+            raw
+        }
+        val text = unwrapped.toString(Charsets.UTF_8).trim()
+        if (text.startsWith("{") || text.startsWith("[")) return unwrapped
+        if (text.isBlank()) return unwrapped
         return runCatching {
             YunCrypto.sm4DecryptFromBase64(text, sm4Key)
         }.getOrElse {

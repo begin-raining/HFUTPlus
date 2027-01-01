@@ -83,6 +83,15 @@
 - v0.18.0 自动验证：`assembleDebug`、`testDebugUnitTest` 48 项、`lintDebug` 通过；新增统计解析、错误文案和旧地址迁移测试。V2154A 仍不在 adb 设备列表，未进行真机 UI、真实学号登录、真实运动统计和一键重登实测。
 - v0.18.0 连通性实现探测（2027-01-01）：用编译后的 `YunConnectivity.probe()` 对 `http://210.45.246.53:8088/m-api` 结果为 DNS 成功、TCP 38ms 可达、HTTP 200；对旧地址 `:8080` 则在 TCP 层 `Connect timed out`，结果中不再出现“需要校园网/学校 VPN”。
 - v0.18.0 发布：GitHub Release `v0.18.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；APK 的 SHA-256 digest 为 `sha256:dd8e14529bebe0cc365dcec72d94ac9cf50eb3332be6fd4e24d7d56b4c6771ff`，`draft=false`、`prerelease=false`，为 latest release。
+- 真机连接恢复（2027-01-01 11:07）：V2154A 出现在 adb 设备列表（Android 14）。手机从 v0.16.0（versionCode 20）开始，先覆盖安装 v0.18.0，再安装 v0.18.1（versionCode 23）；没有卸载旧版。升级后校园卡余额 52.01、电费 116.06 度、浴室热水 11.56 元等旧数据仍在；安装过程中 vivo 仍会弹出“继续安装”确认，需要人工点击。
+- v0.17 引导/设置指南真机补验：首次升级后打开应用先看到 4 页引导；第 1→2 页后按系统 Back 回到第 1 页；依次进入第 3/4 页；点“开始设置”进入四步指南；学期 CTA 跳转到“我的 → 学期设置”并滚动定位（学期卡片顶部可见）；指南第 2 步 Back 回第 1 步；通知步骤弹出系统通知权限框，选择“禁止”后状态仍为未允许；步骤 3 用“跳过这一步”、步骤 4 用“跳过并完成”回到设置页；从“我的”重看“设置指南”后按 Back 返回设置页；重看“新手引导”后按 Back 也回到设置页；“设置状态”显示云运动账号数随后变为“已保存 1 个账号”。引导层期间未发生底部导航或页面点击穿透。
+- v0.18.1 真机发现并修复 2 个问题：
+  - `YunApi` 手动写 `Accept-Encoding: gzip` 导致 OkHttp 不自动解压登录响应，手机报“响应解密失败”；移除手动头并增加 gzip 兜底后，真实学号登录成功。新增本地 `YunApiGzipTest` 回归测试。
+  - 密码框没有指定密码键盘，vivo 中文输入法把密码中的字母合成中文，实际发送了错误密码；该框和 Token 框改用 `KeyboardType.Password` 后，通过 ADB 输入密码成功登录（文档不记录任何密码片段或长度）。
+- v0.18.1 云运动真机验证：学校地址显示为 `http://210.45.246.53:8088/m-api`；学号密码登录成功并写入账号；顶部统计卡显示本学期运动次数 / 任务次数 / 有效次数、进度 100% 和累计里程（`distance` 字段语义不稳定，已从页面移除“今日距离”）；连通检测展开为 DNS（1 个地址）、TCP（55ms）、HTTP 200、云运动接口正常四步；一键重登显示“1/1 个账号有效”，账号状态变为“token 有效: T3”；重启应用后账号和统计仍在。
+- v0.18.1 真机运行期间 `logcat` crash buffer 为空，未见 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR；未触发任何跑步/自动执行按钮。
+- v0.18.1 自动验证：`testDebugUnitTest` 49 项（含 `YunApiGzipTest`）、`lintDebug`、`assembleDebug` 通过。
+- v0.18.1 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `cb68e39e210796843a25adcc1b1fa511c84da225d2ccbcf4651a55ffd3a91d48`，与本版构建/发布归档 APK 一致（`versionCode=23`、`versionName=0.18.1`）。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。

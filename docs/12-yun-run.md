@@ -19,7 +19,8 @@ app/src/main/assets/yun/tasklist_1.json
 - `cipherKey`：SM2 C1C3C2，输出带 `04` 未压缩点前缀
 - `content`：SM4-ECB + PKCS#7 + Base64
 - `/run/splitPointCheating` 的明文先 gzip，再 SM4
-- 响应同样用本次请求的 SM4 key 解密
+- 响应同样用本次请求的 SM4 key 解密；OkHttp 负责 `Accept-Encoding: gzip` 的透明解压。不要手动写这个头，否则 OkHttp 不会自动解压（v0.18.1 修复的真实登录问题）。
+- 学号登录/Token 输入框使用 `KeyboardType.Password`，避免中文输入法合成密码字母。
 - 历史明细：`gzip(SM4(JSON))`，通过 `YunApi.postBytes()` 保留原始 gzip 字节
 - 学期列表与历史列表的 SM4 明文也可能是 gzip；`YunHistoryRepository` 解析前检查 gzip magic，兼容两种返回
 
@@ -50,7 +51,7 @@ YunConnectivity.kt    DNS / TCP / HTTP 网关连通性检测
 | 任务次数 | `/run/getHomeRunInfo` 的 `raTargetNum`（顶层或 `cralist[0]`） | 本学期目标次数 |
 | 有效次数 | `/run/getHomeRunInfo` 的 `qualifiedCount` | 有效/合格次数 |
 
-同时显示 `qualifiedCount / raTargetNum` 的进度条、累计里程（`totalMileage`）和今日距离（`distance`）。打开页面/切换账号/重登后自动刷新，右上角按钮可手动刷新。若首页成功但学期历史失败，有效/任务次数仍显示，运动次数显示 `—` 并提示未获取原因。
+同时显示 `qualifiedCount / raTargetNum` 的进度条和累计里程（`totalMileage`，缺失时回落到学期历史 `sumKm`）。`distance` 字段在不同版本/学校语义不稳定（真机出现“今日”大于累计值），v0.18.1 起不在页面展示。打开页面/切换账号/重登后自动刷新，右上角按钮可手动刷新。若首页成功但学期历史失败，有效/任务次数仍显示，运动次数显示 `—` 并提示未获取原因。
 
 统计请求只读；日志只写次数和失败原因，不写密码、Token 或付款数据。
 
@@ -178,4 +179,4 @@ yun_logs.xml
 - 服务端可能对配速、步频、点位数量做校验。
 - 定时依赖系统闹钟与 WorkManager；国产 ROM 需要允许自启动和后台运行。该能力从 v0.9 保留，v0.18.0 没有扩展自动执行/定时逻辑。
 - 仅用于本人账号和授权环境。
-- 真实学号登录、真实学期统计和真机 UI 验收未完成（开发期间 V2154A 不在 adb 设备列表中）；已用非真实学号的协议探针对服务器做过只读/登录参数验证（服务器返回“该账号不存在”，说明地址、版本、签名和加密请求体被接受），并用公开字段定义与官方学校列表核对了接口。
+- 真机验收状态（2027-01-01，V2154A / Android 14，v0.18.1）：真实学号登录、统计三项计数与进度/累计里程、连通检测四步、一键重登（1/1 有效）和重登后统计刷新均通过；从 v0.16.0 覆盖升级未卸载，旧数据保留。登录问题在真机发现并修复：OkHttp gzip 响应未解压（手动 Accept-Encoding 导致）、中文输入法把密码字母合成中文（密码框键盘类型）；`YunApiGzipTest` 为前者提供回归测试。

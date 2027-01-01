@@ -436,13 +436,10 @@ private fun YunStatsCard(
                         )
                         Spacer(Modifier.height(10.dp))
                     }
-                    val mileage = listOfNotNull(
-                        stats.totalMileageKm?.let { "累计 ${formatDistance(it)} km" },
-                        stats.todayMileageKm?.let { "今日 ${formatDistance(it)} km" },
-                    ).joinToString(" · ")
-                    if (mileage.isNotBlank()) {
+                    // distance 字段在不同版本/学校含义不稳定，页面只展示可以通过学期历史核对的累计里程。
+                    stats.totalMileageKm?.let { mileage ->
                         Text(
-                            text = mileage,
+                            text = "累计里程 ${formatDistance(mileage)} km",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White.copy(alpha = 0.82f),
                         )
@@ -1100,6 +1097,7 @@ private fun TokenDialog(
                     onValueChange = { token = it },
                     label = { Text("token") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { visible = !visible }) {
@@ -1168,6 +1166,8 @@ private fun LoginDialog(
                     onValueChange = { password = it },
                     label = { Text("密码") },
                     singleLine = true,
+                    // 中文输入法在普通文本键盘上可能把密码字母合成中文，这里强制密码键盘（ASCII）。
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation(),
                 )
             }

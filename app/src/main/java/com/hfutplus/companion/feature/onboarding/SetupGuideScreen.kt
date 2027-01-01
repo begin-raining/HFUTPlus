@@ -133,7 +133,7 @@ fun SetupGuideScreen(
             bullets = listOf(
                 "第 1 周开始：${TimeUtils.formatIso(settings.semesterStart)}",
                 "总周数：${settings.totalWeeks} 周",
-                "右上角“编辑”可以修改学期名、起始日期和总周数。",
+                "进入学期设置后，点卡片右上角“编辑”可修改学期名、起始日期和总周数。",
             ),
             actionLabel = "核对学期设置",
             onAction = { onOpenSettings(SettingsFocus.SEMESTER) },
