@@ -114,6 +114,8 @@
   - 数据库仍为 16 门课 / 30 个时间段，todos 6 条（1 条已完成），无 `room="null"`；`logcat` crash buffer 为空。
   - 本次没有再次执行退出登录后的验证码重新登录；考试读取复用 v0.19.0 登录后的会话，CAS 登录代码未改动。真实页面 5 行全部解析成功，“跳过无法解析行”只由单测覆盖。
   - 自动验证：`testDebugUnitTest` 70 项、`lintDebug`、`assembleDebug` 通过。
+  - 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `c8c8623f20652a120d1ef7cbc64d367fbb258090f2029f1b1e86ea4eb114e7ab`（26,705,873 字节），与本版构建/发布 APK 一致（`versionCode=25`、`versionName=0.20.0`）。
+  - v0.20.0 发布：GitHub Release `v0.20.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；APK digest 为 `sha256:c8c8623f20652a120d1ef7cbc64d367fbb258090f2029f1b1e86ea4eb114e7ab`，`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.20.0`。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
