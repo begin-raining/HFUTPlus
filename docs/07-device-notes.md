@@ -92,6 +92,7 @@
 - v0.18.1 真机运行期间 `logcat` crash buffer 为空，未见 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR；未触发任何跑步/自动执行按钮。
 - v0.18.1 自动验证：`testDebugUnitTest` 49 项（含 `YunApiGzipTest`）、`lintDebug`、`assembleDebug` 通过。
 - v0.18.1 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `cb68e39e210796843a25adcc1b1fa511c84da225d2ccbcf4651a55ffd3a91d48`，与本版构建/发布归档 APK 一致（`versionCode=23`、`versionName=0.18.1`）。
+- v0.18.1 发布：GitHub Release `v0.18.1` 已创建，`app-debug.apk`（26,407,292 字节，digest `sha256:cb68e39e210796843a25adcc1b1fa511c84da225d2ccbcf4651a55ffd3a91d48`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.18.1`。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
