@@ -13,6 +13,7 @@ import com.hfutplus.companion.data.campuscard.CampusCardRepository
 import com.hfutplus.companion.data.countdown.CountdownStore
 import com.hfutplus.companion.data.local.AppDatabase
 import com.hfutplus.companion.data.local.DatabaseSeeder
+import com.hfutplus.companion.data.portal.PortalRepository
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
@@ -43,7 +44,8 @@ class AppContainer(context: Context) {
     val database: AppDatabase = AppDatabase.get(context)
     val onboardingStore = OnboardingStore(context.applicationContext)
     val settingsRepository = SettingsRepository(context)
-    val courseRepository = CourseRepository(database.courseDao())
+    val courseRepository = CourseRepository(database)
+    val portalRepository = PortalRepository(context.applicationContext)
     val todoRepository = TodoRepository(database.todoDao())
     val agendaSectionRequestStore = AgendaSectionRequestStore()
     val settingsFocusRequestStore = SettingsFocusRequestStore()

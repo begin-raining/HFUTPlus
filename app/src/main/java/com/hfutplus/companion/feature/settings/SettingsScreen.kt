@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
@@ -118,7 +119,10 @@ import com.hfutplus.companion.core.util.TimeUtils
 import com.hfutplus.companion.data.update.UpdateCandidate
 import com.hfutplus.companion.data.update.UpdateState
 import com.hfutplus.companion.widget.WidgetUpdateScheduler
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
@@ -129,6 +133,7 @@ fun SettingsScreen(
     onOpenUtilityRecharge: (UtilityKind) -> Unit,
     onOpenCountdown: () -> Unit,
     onOpenPaymentCode: () -> Unit,
+    onOpenPortalSync: () -> Unit,
     onOpenOnboarding: () -> Unit,
     onOpenSetupGuide: () -> Unit,
 ) {
@@ -150,6 +155,7 @@ fun SettingsScreen(
     val assistantFallbackReady by viewModel.assistantFallbackReady.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
+    val portalInfo by container.portalRepository.info.collectAsStateWithLifecycle()
     val bills by container.campusCardRepository.bills.collectAsStateWithLifecycle(emptyList())
     val countdowns by container.countdownStore.items.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -234,6 +240,7 @@ fun SettingsScreen(
                     SetupStatusCard(
                         settings = settings,
                         campusConnected = campusCardState.isConfigured,
+                        portalHasSession = portalInfo.hasSession,
                         yunAccountCount = yunAccountCount,
                         assistantKeyReady = assistantPrimaryReady || assistantFallbackReady,
                         notificationsAllowed = notificationAllowed,
@@ -306,6 +313,35 @@ fun SettingsScreen(
                         SettingRow("总周数", "${settings.totalWeeks} 周")
                         Text(
                             text = "第 1 周日期决定“当前周”和每日课程日期。换学期时先改这里。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                SettingsSection.PORTAL -> item {
+                    SettingsCard(
+                        title = "教务同步",
+                        icon = Icons.Rounded.CloudSync,
+                        action = {
+                            TextButton(onClick = onOpenPortalSync) {
+                                Text(if (portalInfo.hasSession) "同步" else "登录")
+                            }
+                        },
+                    ) {
+                        SettingRow(
+                            "统一身份认证",
+                            if (portalInfo.hasSession) "已登录" else "未登录",
+                        )
+                        SettingRow(
+                            "上次导入",
+                            portalInfo.lastSyncAtMillis?.let(::formatPortalTime) ?: "尚未导入",
+                        )
+                        portalInfo.lastSemesterName?.let { name ->
+                            SettingRow("最近学期", name)
+                        }
+                        Text(
+                            text = "读取本人教务系统课表，先预览差异再替换本地课表。密码不保存，登录会话加密保存。",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
@@ -543,7 +579,7 @@ fun SettingsScreen(
                 SettingsSection.ABOUT -> item {
                     SettingsCard(title = "关于", icon = Icons.Rounded.Info) {
                         SettingRow("应用", "HFUT+ 助手（个人学习项目）")
-                        SettingRow("数据", "首启导入教务系统真实课表")
+                        SettingRow("数据", "首启导入 / 教务同步课表")
                         Text(
                             text = "本项目不绕过学校登录、不内置他人账号、不重新分发原小程序资源。接入学校接口时使用你本人的会话。",
                             style = MaterialTheme.typography.labelSmall,
@@ -1263,6 +1299,7 @@ private fun ThemeAccentSwatches(
 private fun SetupStatusCard(
     settings: AppSettings,
     campusConnected: Boolean,
+    portalHasSession: Boolean,
     yunAccountCount: Int,
     assistantKeyReady: Boolean,
     notificationsAllowed: Boolean,
@@ -1273,6 +1310,7 @@ private fun SetupStatusCard(
     SettingsCard(title = "设置状态", icon = Icons.Rounded.Checklist) {
         SettingRow("学期", settings.semesterName)
         SettingRow("校园卡", if (campusConnected) "已连接慧新易校" else "未连接")
+        SettingRow("教务同步", if (portalHasSession) "已登录统一身份认证" else "未登录")
         SettingRow(
             "云运动",
             if (yunAccountCount > 0) "已保存 $yunAccountCount 个账号" else "未保存账号",
@@ -1284,7 +1322,7 @@ private fun SetupStatusCard(
             if (studyListenerAllowed) "已授权" else "未授权",
         )
         Text(
-            text = "云运动账号在“跑步”页管理；账号密码和 AI Key 只在本机 Keystore 加密保存。",
+            text = "云运动账号在“跑步”页管理；统一身份认证只加密保存登录会话、不保存密码；AI Key 只在本机 Keystore 加密保存。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -1969,3 +2007,8 @@ private fun BalanceDialog(
         },
     )
 }
+
+private fun formatPortalTime(millis: Long): String =
+    Instant.ofEpochMilli(millis)
+        .atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("M月d日 HH:mm", Locale.CHINA))

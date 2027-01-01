@@ -93,6 +93,16 @@
 - v0.18.1 自动验证：`testDebugUnitTest` 49 项（含 `YunApiGzipTest`）、`lintDebug`、`assembleDebug` 通过。
 - v0.18.1 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `cb68e39e210796843a25adcc1b1fa511c84da225d2ccbcf4651a55ffd3a91d48`，与本版构建/发布归档 APK 一致（`versionCode=23`、`versionName=0.18.1`）。
 - v0.18.1 发布：GitHub Release `v0.18.1` 已创建，`app-debug.apk`（26,407,292 字节，digest `sha256:cb68e39e210796843a25adcc1b1fa511c84da225d2ccbcf4651a55ffd3a91d48`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.18.1`。
+- v0.19.0 教务同步（2027-01-01，V2154A / Android 14）：从 v0.18.1 覆盖安装（versionCode 23→24），未卸载、未清数据；校园卡连接、云运动账号、引导状态和 6 条待办（1 条已完成）保留。
+  - 真机调试修复：CAS policy 的 `authFlag` 单独为 true 时不应阻断登录（只有 `phoneRequired` / `mailRequired` 等才提示补资料）；验证码输入框使用 `KeyboardType.Password` 后不再被中文输入法吞掉数字；EAMS 的 `room=null` 不再显示成 `"null"`；非标准时间 `19:20–21:00` 按 `periods` 数量映射节次。
+  - 真实账号通过应用内统一身份认证登录成功；读取 2026-2027 学年第一学期：2026-09-07 开始、19 周、当前第 17 周、16 门 / 30 个时间段；确认导入后数据库为 16 门课 / 30 个时间段，学期总周数由种子数据的 20 更新为 19。
+  - 导入后再次打开同步页显示“读取结果与本机课表一致，无需导入”，确认按钮禁用；杀进程/覆盖重装后仍可使用加密会话自动读取（无需重新输入密码或验证码）。
+  - 备份对比：导入前后均为 6 条待办（其中 1 条已完成）；导入前后课表均为 16 门 / 30 个时间段，教师信息、空教室（3 个时间段）和颜色已按教务结果更新；SQLite 中没有 `room="null"`。
+  - 安全存储核对：`portal_secure.xml` 中的 `cookies`、`username` 为 Keystore 加密值，未出现明文密码或学号；该文件已排除云备份与设备迁移备份。
+  - 退出登录后登录表单会预填学号；用新的图片验证码重新登录成功。随后把本地总周数临时改为 20，再从“我的 → 教务同步”读取并确认恢复为 19，验证了仅学期设置差异时的预览与导入；同步卡显示上次导入时间。
+  - 自动验证：`testDebugUnitTest` 59 项、`lintDebug`、`assembleDebug` 通过；真机运行期间 `logcat` crash buffer 为空，未见 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR。
+  - 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `40ba6bbbc584ca1c0f9208164c2f0a7f72b2d7801444ce1c744b07b5baeef78c`，与本版构建 APK 一致（`versionCode=24`、`versionName=0.19.0`）。
+  - 当前版本直接访问 HTTPS CAS 与教务服务；`jxglstu.hfut.edu.cn` 只提供 HTTP，已仅在 network security config 中对这个域允许明文。WebVPN 兜底、考试安排读取和验证码自动识别尚未接入。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。

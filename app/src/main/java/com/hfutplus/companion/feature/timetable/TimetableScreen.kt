@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Schedule
@@ -73,6 +74,7 @@ import java.time.LocalDate
 fun TimetableScreen(
     container: AppContainer,
     onOpenSettings: () -> Unit,
+    onOpenPortalSync: () -> Unit,
 ) {
     val viewModel: TimetableViewModel = viewModel(
         factory = TimetableViewModel.factory(
@@ -109,6 +111,7 @@ fun TimetableScreen(
                 onNext = { viewModel.shiftWeek(1) },
                 onThisWeek = viewModel::goToCurrentWeek,
                 onOpenSettings = onOpenSettings,
+                onOpenPortalSync = onOpenPortalSync,
             )
             weather?.let { WeatherStrip(it) }
             WeekdayHeader(state)
@@ -132,6 +135,7 @@ private fun TimetableHeader(
     onNext: () -> Unit,
     onThisWeek: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPortalSync: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -193,6 +197,13 @@ private fun TimetableHeader(
                         text = state.semesterName,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onOpenPortalSync) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudSync,
+                        contentDescription = "教务同步",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = onOpenSettings) {

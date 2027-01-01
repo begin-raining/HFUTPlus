@@ -185,8 +185,7 @@ fun CountdownScreen(
             }
             item {
                 Text(
-                    "考试信息说明：HFUTBox 的考试安排是通过 WebVPN 登录教务 EAMS5 后读取的，不是本人手工录入；" +
-                        "自定义倒数日则是本地手动添加。当前版本先支持手动倒数日，考试自动同步需要另接 WebVPN。",
+                    "考试安排自动同步暂未接入；当前版本已支持从教务系统同步课表，倒数日仍由你本地手动添加。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 18.dp, bottom = 20.dp),

@@ -51,6 +51,7 @@ import com.hfutplus.companion.feature.countdown.CountdownScreen
 import com.hfutplus.companion.feature.home.HomeScreen
 import com.hfutplus.companion.feature.onboarding.OnboardingScreen
 import com.hfutplus.companion.feature.onboarding.SetupGuideScreen
+import com.hfutplus.companion.feature.portal.PortalSyncScreen
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
@@ -83,7 +84,8 @@ fun HFUTPlusApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val fullScreen = currentRoute == "bills" || currentRoute == "countdown" ||
-        currentRoute == "payment-code" || currentRoute?.startsWith("recharge") == true
+        currentRoute == "payment-code" || currentRoute == "portal-sync" ||
+        currentRoute?.startsWith("recharge") == true
     val updateState by container.updateRepository.state.collectAsStateWithLifecycle()
     val hasUpdateNotice = updateState is UpdateState.Available ||
         updateState is UpdateState.Downloading ||
@@ -192,6 +194,7 @@ fun HFUTPlusApp() {
                     TimetableScreen(
                         container = container,
                         onOpenSettings = { openTab(Dest.SETTINGS.route) },
+                        onOpenPortalSync = { navController.navigate("portal-sync") },
                     )
                 }
                 composable(Dest.AGENDA.route) {
@@ -216,8 +219,19 @@ fun HFUTPlusApp() {
                         },
                         onOpenCountdown = { navController.navigate("countdown") },
                         onOpenPaymentCode = { navController.navigate("payment-code") },
+                        onOpenPortalSync = { navController.navigate("portal-sync") },
                         onOpenOnboarding = { replayOnboarding = true },
                         onOpenSetupGuide = { replaySetupGuide = true },
+                    )
+                }
+                composable("portal-sync") {
+                    PortalSyncScreen(
+                        container = container,
+                        onBack = { navController.popBackStack() },
+                        onOpenTimetable = {
+                            navController.popBackStack()
+                            openTab(Dest.TIMETABLE.route)
+                        },
                     )
                 }
                 composable("bills") {

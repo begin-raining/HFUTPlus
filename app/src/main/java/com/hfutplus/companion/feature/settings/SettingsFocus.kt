@@ -14,6 +14,7 @@ enum class SettingsSection {
     SETUP_STATUS,
     APPEARANCE,
     SEMESTER,
+    PORTAL,
     CAMPUS_CARD,
     UTILITY,
     BILLS,
