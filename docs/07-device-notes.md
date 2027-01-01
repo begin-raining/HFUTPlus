@@ -102,6 +102,7 @@
   - 退出登录后登录表单会预填学号；用新的图片验证码重新登录成功。随后把本地总周数临时改为 20，再从“我的 → 教务同步”读取并确认恢复为 19，验证了仅学期设置差异时的预览与导入；同步卡显示上次导入时间。
   - 自动验证：`testDebugUnitTest` 59 项、`lintDebug`、`assembleDebug` 通过；真机运行期间 `logcat` crash buffer 为空，未见 `com.hfutplus.companion` 的 FATAL EXCEPTION/ANR。
   - 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `40ba6bbbc584ca1c0f9208164c2f0a7f72b2d7801444ce1c744b07b5baeef78c`，与本版构建 APK 一致（`versionCode=24`、`versionName=0.19.0`）。
+  - v0.19.0 发布：GitHub Release `v0.19.0` 已创建，`app-debug.apk`（26,439,807 字节，digest `sha256:40ba6bbbc584ca1c0f9208164c2f0a7f72b2d7801444ce1c744b07b5baeef78c`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.19.0`。
   - 当前版本直接访问 HTTPS CAS 与教务服务；`jxglstu.hfut.edu.cn` 只提供 HTTP，已仅在 network security config 中对这个域允许明文。WebVPN 兜底、考试安排读取和验证码自动识别尚未接入。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
