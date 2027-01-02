@@ -24,7 +24,7 @@
 - [x] 文档：新增 `docs/25-ai-assistant-usage.md`，更新 `docs/11-assistant.md`；新增请求体、解析器和本地命令单测。
 - [x] 自动化与真机：96 项单测、Lint、构建通过；V2154A 从 v0.21.0 覆盖到 v0.22.0，数据 16 门 / 30 段 / 6 条待办 / 5 条考试倒数日保留；真机验证本地切页、确认添加待办、Photo Picker 选图与本地回退、帮助弹层；测试待办/图片已清理。
 - [ ] 实际视觉模型/模型动作真机联调：V2154A 无 Key，V2564A 未连接；需在配置支持图片输入的模型后补做。
-- [ ] 发布：待 GitHub Release 创建后补充链接（见 CHANGELOG 与 docs/07-device-notes.md）。
+- [x] 已发布：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.22.0`（`app-debug.apk` 26,641,594 字节，SHA-256 `aaaf9e39605bd1c6dd64740c7b3ec9dce3a09e794a14797f16c1de335e418bff`）。
 
 ## 已完成（v0.21.0）
 

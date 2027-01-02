@@ -147,6 +147,7 @@
   - 顶部问号能力说明弹层正常，包含直接命令、图片、写操作、明确不做的边界；输入栏、图片按钮和后加图片预览在 360dp 宽屏幕正常显示。
   - 未进行的验证：本机无模型 Key，未实际调用视觉模型，也未在真机走模型 actions；没有连接 V2564A（仍为 v0.20.0）。多模态请求体由 `AssistantRequestFactoryTest` 覆盖，动作解析由 `AssistantReplyParserTest` 覆盖，离线命令由 `LocalAssistantCommandTest` 覆盖。
   - 自动验证：`testDebugUnitTest` 96 项、`lintDebug`、`assembleDebug` 通过；真机运行后 `logcat -b crash -d` 无输出。
+  - v0.22.0 发布：GitHub Release `v0.22.0` 已创建，`app-debug.apk`（26,641,594 字节，digest `sha256:aaaf9e39605bd1c6dd64740c7b3ec9dce3a09e794a14797f16c1de335e418bff`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.22.0`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
 
