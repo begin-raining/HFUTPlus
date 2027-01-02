@@ -118,6 +118,7 @@ data class DayColumn(
     val dayOfWeek: Int,
     val date: LocalDate,
     val sessions: List<CourseSession>,
+    val exams: List<ExamEvent> = emptyList(),
 )
 
 data class ScheduleEntry(

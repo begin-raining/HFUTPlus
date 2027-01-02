@@ -61,6 +61,7 @@ import com.hfutplus.companion.core.design.courseColors
 import com.hfutplus.companion.core.design.headerBrush
 import com.hfutplus.companion.core.design.parseHexColor
 import com.hfutplus.companion.core.model.CampusSchedule
+import com.hfutplus.companion.core.model.ExamEvent
 import com.hfutplus.companion.core.model.ScheduleEntry
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.util.TimeUtils
@@ -68,9 +69,12 @@ import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.data.countdown.CountdownItem
 import com.hfutplus.companion.feature.todo.TodoSection
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+
+private val timeLabelFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun AgendaScreen(
@@ -171,6 +175,14 @@ private fun DayAgendaContent(
     onToggleTodo: (TodoItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val daySchedule = buildDaySchedule(state)
+    val scheduleSummary = buildString {
+        if (state.entries.isNotEmpty()) append("${state.entries.size} 节")
+        if (state.exams.isNotEmpty()) {
+            if (isNotEmpty()) append(" · ")
+            append("${state.exams.size} 场考试")
+        }
+    }
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
@@ -183,27 +195,32 @@ private fun DayAgendaContent(
     ) {
         item {
             SectionTitle(
-                title = "当天课程",
+                title = "当天课程与考试",
                 trailing = {
-                    Text(
-                        text = "${state.entries.size} 节",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (scheduleSummary.isNotEmpty()) {
+                        Text(
+                            text = scheduleSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 },
             )
         }
-        if (state.entries.isEmpty()) {
+        if (daySchedule.isEmpty()) {
             item {
                 EmptyState(
-                    title = "这一天没有课",
+                    title = "这一天没有课或考试",
                     message = "可以打开待办清单，安排自习或处理作业。",
                     icon = Icons.Rounded.EventBusy,
                 )
             }
         } else {
-            items(state.entries, key = { "session-${it.session.id}" }) { entry ->
-                TimelineEntry(entry)
+            items(daySchedule, key = { it.key }) { item ->
+                when (item) {
+                    is DayScheduleItem.Course -> TimelineEntry(item.entry)
+                    is DayScheduleItem.Exam -> ExamTimelineEntry(item.exam)
+                }
             }
         }
 
@@ -247,13 +264,16 @@ private fun MonthAgendaContent(
 ) {
     val month = YearMonth.from(state.selectedDate)
     val gridDates = state.monthGridDates.ifEmpty { monthGridDates(month) }
+    val daySchedule = buildDaySchedule(state)
+    val scheduleExamIds = state.exams.map { it.id }.toSet()
     val dayCountdowns = state.countdowns
         .mapNotNull { item ->
             val date = TimeUtils.parseIsoOrNull(item.date) ?: return@mapNotNull null
             if (date == state.selectedDate) item to date else null
         }
+        .filterNot { it.first.id in scheduleExamIds }
         .sortedByDescending { it.first.pinned }
-    val itemCount = state.dayTodos.size + dayCountdowns.size
+    val itemCount = daySchedule.size + state.dayTodos.size + dayCountdowns.size
 
     LazyColumn(
         modifier = modifier,
@@ -297,30 +317,58 @@ private fun MonthAgendaContent(
         if (itemCount == 0) {
             item {
                 EmptyState(
-                    title = "这一天没有待办或倒数日",
+                    title = "这一天没有课程、考试或待办",
                     message = "点选有圆点的日期查看当天事项；也可以在待办里添加任务。",
                     icon = Icons.Rounded.NotificationsNone,
                 )
             }
         } else {
-            items(state.dayTodos, key = { "month-todo-${it.id}" }) { todo ->
-                AgendaTodoRow(
-                    todo = todo,
-                    overdue = todo.dueDate != null && todo.dueDate < state.selectedDate,
-                    onToggle = { onToggleTodo(todo) },
-                    relativeLabel = taskRelativeLabel(todo, state.today),
-                    relativeLabelIsError = !todo.isDone &&
-                        todo.dueDate != null &&
-                        todo.dueDate < state.today,
-                    showNotes = true,
-                )
+            if (daySchedule.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "课程与考试",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                    )
+                }
+                items(daySchedule, key = { "month-${it.key}" }) { item ->
+                    when (item) {
+                        is DayScheduleItem.Course -> TimelineEntry(item.entry)
+                        is DayScheduleItem.Exam -> ExamTimelineEntry(item.exam)
+                    }
+                }
             }
-            items(dayCountdowns, key = { "month-countdown-${it.first.id}" }) { pair ->
-                MonthCountdownRow(
-                    item = pair.first,
-                    date = pair.second,
-                    today = state.today,
-                )
+            if (state.dayTodos.isNotEmpty() || dayCountdowns.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(if (daySchedule.isNotEmpty()) 10.dp else 0.dp))
+                    Text(
+                        text = "待办与倒数日",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                items(state.dayTodos, key = { "month-todo-${it.id}" }) { todo ->
+                    AgendaTodoRow(
+                        todo = todo,
+                        overdue = todo.dueDate != null && todo.dueDate < state.selectedDate,
+                        onToggle = { onToggleTodo(todo) },
+                        relativeLabel = taskRelativeLabel(todo, state.today),
+                        relativeLabelIsError = !todo.isDone &&
+                            todo.dueDate != null &&
+                            todo.dueDate < state.today,
+                        showNotes = true,
+                    )
+                }
+                items(dayCountdowns, key = { "month-countdown-${it.first.id}" }) { pair ->
+                    MonthCountdownRow(
+                        item = pair.first,
+                        date = pair.second,
+                        today = state.today,
+                    )
+                }
             }
         }
         if (state.selectedDate == state.today && state.overdueTodos.isNotEmpty()) {
@@ -624,6 +672,13 @@ private fun WeekStrip(
                             size = 4,
                         )
                     }
+                    if (date in state.countdownDates) {
+                        Dot(
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.tertiary,
+                            size = 4,
+                        )
+                    }
                 }
             }
         }
@@ -643,12 +698,12 @@ private fun TimelineEntry(entry: ScheduleEntry) {
             horizontalAlignment = Alignment.End,
         ) {
             Text(
-                text = entry.start.format(DateTimeFormatter.ofPattern("HH:mm")),
+                text = entry.start.format(timeLabelFormatter),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = entry.end.format(DateTimeFormatter.ofPattern("HH:mm")),
+                text = entry.end.format(timeLabelFormatter),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -690,6 +745,94 @@ private fun TimelineEntry(entry: ScheduleEntry) {
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.content.copy(alpha = 0.78f),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** 日视图与月历选中日共用的当天时间线，课程和考试按开始时间混排。 */
+private sealed interface DayScheduleItem {
+    val key: String
+    val start: LocalTime
+
+    data class Course(val entry: ScheduleEntry) : DayScheduleItem {
+        override val key: String get() = "schedule-course-${entry.session.id}"
+        override val start: LocalTime get() = entry.start
+    }
+
+    data class Exam(val exam: ExamEvent) : DayScheduleItem {
+        override val key: String get() = "schedule-exam-${exam.id}"
+        override val start: LocalTime get() = exam.startTime
+    }
+}
+
+private fun buildDaySchedule(state: AgendaUiState): List<DayScheduleItem> =
+    (state.entries.map { DayScheduleItem.Course(it) } +
+        state.exams.map { DayScheduleItem.Exam(it) })
+        .sortedBy { it.start }
+
+@Composable
+private fun ExamTimelineEntry(exam: ExamEvent) {
+    val accent = parseHexColor(exam.colorHex, MaterialTheme.colorScheme.tertiary)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+    ) {
+        Column(
+            modifier = Modifier.width(50.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(
+                text = exam.startTime.format(timeLabelFormatter),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = exam.endTime.format(timeLabelFormatter),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "考试",
+                style = MaterialTheme.typography.labelSmall,
+                color = accent,
+            )
+        }
+        Column(
+            modifier = Modifier.width(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Dot(color = accent, size = 8, modifier = Modifier.padding(top = 5.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.5.dp)
+                    .height(48.dp)
+                    .background(accent.copy(alpha = 0.28f)),
+            )
+        }
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 4.dp, end = 0.dp),
+            color = accent.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Text(
+                    text = exam.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = exam.venue.ifBlank { "地点待补充" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

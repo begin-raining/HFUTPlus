@@ -38,8 +38,23 @@ object TimeUtils {
     fun formatIso(date: LocalDate): String = date.format(isoDate)
 
     fun parseIsoOrNull(value: String): LocalDate? = runCatching {
-        LocalDate.parse(value.trim(), isoDate)
+        LocalDate.parse(normalizeDateInput(value), isoDate)
     }.getOrNull()
+
+    /**
+     * 中文输入法会把 “-” 打成 “－”，日期自动补全也可能夹带空格。
+     * 仅在解析日期输入时做归一化，保存和展示仍使用 ISO 格式。
+     */
+    private fun normalizeDateInput(value: String): String = buildString {
+        value.trim().forEach { char ->
+            when (char) {
+                in '０'..'９' -> append('0' + (char - '０'))
+                '－', '–', '—', '−' -> append('-')
+                ' ', '\t', '\u00A0' -> Unit
+                else -> append(char)
+            }
+        }
+    }
 
     fun todayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
         today -> "今天"

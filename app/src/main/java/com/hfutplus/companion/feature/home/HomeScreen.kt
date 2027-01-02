@@ -877,7 +877,6 @@ private fun todoDueLabel(todo: TodoItem, today: LocalDate): String {
     return when {
         days < 0 -> "逾期 ${-days} 天"
         days == 0L -> "今天截止"
-        days == 1L -> "明天截止"
-        else -> "${due.monthValue}月${due.dayOfMonth}日截止"
+        else -> "还有 $days 天截止"
     }
 }

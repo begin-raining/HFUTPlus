@@ -3,8 +3,11 @@ package com.hfutplus.companion
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -94,6 +97,8 @@ fun HFUTPlusApp() {
         updateState is UpdateState.Verifying ||
         updateState is UpdateState.ReadyToInstall ||
         updateState is UpdateState.NeedsInstallPermission
+    val onboardingVisible = !onboardingCompleted || replayOnboarding ||
+        !setupGuideCompleted || replaySetupGuide
     fun openTab(route: String) {
         if (navController.currentBackStackEntry?.destination?.route == route) return
         navController.navigate(route) {
@@ -114,7 +119,31 @@ fun HFUTPlusApp() {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(currentRoute, fullScreen, onboardingVisible) {
+                if (fullScreen || onboardingVisible) return@pointerInput
+                val currentTab = Dest.entries.firstOrNull { it.route == currentRoute }
+                    ?: return@pointerInput
+                var total = 0f
+                val threshold = 72.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragCancel = { total = 0f },
+                    onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+                    onDragEnd = {
+                        val index = currentTab.ordinal
+                        when {
+                            total < -threshold && index < Dest.entries.lastIndex ->
+                                openTab(Dest.entries[index + 1].route)
+                            total > threshold && index > 0 ->
+                                openTab(Dest.entries[index - 1].route)
+                        }
+                    },
+                )
+            },
+    ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
@@ -151,37 +180,82 @@ fun HFUTPlusApp() {
                 }
             },
         ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Dest.HOME.route,
-                modifier = Modifier.padding(
-                    bottom = if (fullScreen) 0.dp else innerPadding.calculateBottomPadding(),
-                ),
-                enterTransition = {
-                    fadeIn(animationSpec = tween(220)) +
-                        slideInVertically(
-                            animationSpec = tween(260),
-                            initialOffsetY = { it / 18 },
-                        )
-                },
-                exitTransition = {
-                    fadeOut(animationSpec = tween(150))
-                },
-                popEnterTransition = {
-                    fadeIn(animationSpec = tween(220)) +
-                        slideInVertically(
-                            animationSpec = tween(260),
-                            initialOffsetY = { -it / 18 },
-                        )
-                },
-                popExitTransition = {
-                    fadeOut(animationSpec = tween(150)) +
-                        slideOutVertically(
-                            animationSpec = tween(220),
-                            targetOffsetY = { it / 18 },
-                        )
-                },
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        bottom = if (fullScreen) 0.dp else innerPadding.calculateBottomPadding(),
+                    ),
             ) {
+                NavHost(
+                    navController = navController,
+                    startDestination = Dest.HOME.route,
+                    modifier = Modifier.fillMaxSize(),
+                    enterTransition = {
+                        val direction = tabSlideDirection(
+                            initialState.destination.route,
+                            targetState.destination.route,
+                        )
+                        if (direction != null) {
+                            slideInHorizontally(animationSpec = tween(260)) { width ->
+                                width * direction
+                            } + fadeIn(animationSpec = tween(200))
+                        } else {
+                            fadeIn(animationSpec = tween(220)) +
+                                slideInVertically(
+                                    animationSpec = tween(260),
+                                    initialOffsetY = { it / 18 },
+                                )
+                        }
+                    },
+                    exitTransition = {
+                        val direction = tabSlideDirection(
+                            initialState.destination.route,
+                            targetState.destination.route,
+                        )
+                        if (direction != null) {
+                            slideOutHorizontally(animationSpec = tween(220)) { width ->
+                                -width * direction
+                            } + fadeOut(animationSpec = tween(160))
+                        } else {
+                            fadeOut(animationSpec = tween(150))
+                        }
+                    },
+                    popEnterTransition = {
+                        val direction = tabSlideDirection(
+                            initialState.destination.route,
+                            targetState.destination.route,
+                        )
+                        if (direction != null) {
+                            slideInHorizontally(animationSpec = tween(260)) { width ->
+                                width * direction
+                            } + fadeIn(animationSpec = tween(200))
+                        } else {
+                            fadeIn(animationSpec = tween(220)) +
+                                slideInVertically(
+                                    animationSpec = tween(260),
+                                    initialOffsetY = { -it / 18 },
+                                )
+                        }
+                    },
+                    popExitTransition = {
+                        val direction = tabSlideDirection(
+                            initialState.destination.route,
+                            targetState.destination.route,
+                        )
+                        if (direction != null) {
+                            slideOutHorizontally(animationSpec = tween(220)) { width ->
+                                -width * direction
+                            } + fadeOut(animationSpec = tween(160))
+                        } else {
+                            fadeOut(animationSpec = tween(150)) +
+                                slideOutVertically(
+                                    animationSpec = tween(220),
+                                    targetOffsetY = { it / 18 },
+                                )
+                        }
+                    },
+                ) {
                 composable(Dest.HOME.route) {
                     HomeScreen(
                         container = container,
@@ -300,6 +374,7 @@ fun HFUTPlusApp() {
                     )
                 }
             }
+            }
         }
 
         if (!onboardingCompleted || replayOnboarding) {
@@ -343,6 +418,17 @@ fun HFUTPlusApp() {
  * 引导层盖在主导航之上，这样重看引导或设置指南后返回时不会丢失原来的页面和返回栈。
  * 同时吃掉落在空白区域的触摸，避免穿透到下面的首页。
  */
+/** 只有底部 Tab 之间切换才使用横向平移；全屏子页面仍保留原来的纵向淡入淡出。 */
+private fun tabSlideDirection(initialRoute: String?, targetRoute: String?): Int? {
+    val initialTab = Dest.entries.firstOrNull { it.route == initialRoute } ?: return null
+    val targetTab = Dest.entries.firstOrNull { it.route == targetRoute } ?: return null
+    return when {
+        targetTab.ordinal > initialTab.ordinal -> 1
+        targetTab.ordinal < initialTab.ordinal -> -1
+        else -> null
+    }
+}
+
 @Composable
 private fun OverlayHost(content: @Composable () -> Unit) {
     Box(

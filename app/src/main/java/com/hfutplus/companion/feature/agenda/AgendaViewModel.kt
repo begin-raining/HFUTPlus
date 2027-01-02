@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hfutplus.companion.core.model.CampusSchedule
+import com.hfutplus.companion.core.model.ExamEvent
 import com.hfutplus.companion.core.model.ScheduleEntry
 import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.core.model.TodoItem
 import com.hfutplus.companion.core.util.TimeUtils
 import com.hfutplus.companion.data.countdown.CountdownItem
 import com.hfutplus.companion.data.countdown.CountdownStore
+import com.hfutplus.companion.data.countdown.ExamEventMapper
 import com.hfutplus.companion.data.repository.CourseRepository
 import com.hfutplus.companion.data.repository.TodoRepository
 import com.hfutplus.companion.data.settings.SettingsRepository
@@ -38,6 +40,7 @@ data class AgendaUiState(
     val monthClassDates: Set<LocalDate> = emptySet(),
     val countdownDates: Set<LocalDate> = emptySet(),
     val countdowns: List<CountdownItem> = emptyList(),
+    val exams: List<ExamEvent> = emptyList(),
     val isLoading: Boolean = true,
 )
 
@@ -86,6 +89,9 @@ class AgendaViewModel(
         val countdownDates = countdowns.mapNotNull { item ->
             TimeUtils.parseIsoOrNull(item.date)
         }.toSet()
+        val exams = ExamEventMapper.fromCountdowns(countdowns)
+            .filter { it.date == date }
+            .sortedBy { it.startTime }
         val scheduledTodos = todos.filter { it.bucket == TodoBucket.TODO }
 
         AgendaUiState(
@@ -106,6 +112,7 @@ class AgendaViewModel(
             monthClassDates = monthClassDates,
             countdownDates = countdownDates,
             countdowns = countdowns,
+            exams = exams,
             isLoading = false,
         )
     }.stateIn(

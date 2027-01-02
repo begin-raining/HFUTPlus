@@ -1,5 +1,6 @@
 package com.hfutplus.companion.feature.timetable
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -64,8 +65,10 @@ import com.hfutplus.companion.AppContainer
 import com.hfutplus.companion.core.design.CourseColors
 import com.hfutplus.companion.core.design.courseColors
 import com.hfutplus.companion.core.design.headerBrush
+import com.hfutplus.companion.core.design.parseHexColor
 import com.hfutplus.companion.core.model.CampusSchedule
 import com.hfutplus.companion.core.model.CourseSession
+import com.hfutplus.companion.core.model.ExamEvent
 import com.hfutplus.companion.core.model.WeatherSnapshot
 import com.hfutplus.companion.core.util.TimeUtils
 import java.time.LocalDate
@@ -80,44 +83,48 @@ fun TimetableScreen(
         factory = TimetableViewModel.factory(
             container.courseRepository,
             container.settingsRepository,
+            container.countdownStore,
         ),
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val weather by container.weatherRepository.state.collectAsStateWithLifecycle()
     var selectedSession by remember { mutableStateOf<CourseSession?>(null) }
+    var selectedExam by remember { mutableStateOf<ExamEvent?>(null) }
     LaunchedEffect(Unit) {
         container.weatherRepository.refresh()
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                var total = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { total = 0f },
-                    onHorizontalDrag = { _, dragAmount -> total += dragAmount },
-                    onDragEnd = {
-                        if (total > 100f) viewModel.shiftWeek(-1)
-                        else if (total < -100f) viewModel.shiftWeek(1)
-                    },
-                )
-            },
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            TimetableHeader(
-                state = state,
-                onPrevious = { viewModel.shiftWeek(-1) },
-                onNext = { viewModel.shiftWeek(1) },
-                onThisWeek = viewModel::goToCurrentWeek,
-                onOpenSettings = onOpenSettings,
-                onOpenPortalSync = onOpenPortalSync,
-            )
+    Column(modifier = Modifier.fillMaxSize()) {
+        TimetableHeader(
+            state = state,
+            onPrevious = { viewModel.shiftWeek(-1) },
+            onNext = { viewModel.shiftWeek(1) },
+            onThisWeek = viewModel::goToCurrentWeek,
+            onOpenSettings = onOpenSettings,
+            onOpenPortalSync = onOpenPortalSync,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    var total = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { total = 0f },
+                        onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+                        onDragEnd = {
+                            if (total > 100f) viewModel.shiftWeek(-1)
+                            else if (total < -100f) viewModel.shiftWeek(1)
+                        },
+                    )
+                },
+        ) {
             weather?.let { WeatherStrip(it) }
             WeekdayHeader(state)
             TimetableGrid(
                 state = state,
                 onSelect = { selectedSession = it },
+                onSelectExam = { selectedExam = it },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -125,6 +132,9 @@ fun TimetableScreen(
 
     selectedSession?.let { session ->
         SessionDetailSheet(session = session, onDismiss = { selectedSession = null })
+    }
+    selectedExam?.let { exam ->
+        ExamDetailSheet(exam = exam, onDismiss = { selectedExam = null })
     }
 }
 
@@ -177,7 +187,21 @@ private fun TimetableHeader(
                             style = MaterialTheme.typography.displaySmall,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        if (state.isCurrentWeek) {
+                        if (state.isExamWeek) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.padding(bottom = 5.dp),
+                            ) {
+                                Text(
+                                    text = "考试周",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        } else if (state.isCurrentWeek) {
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 color = MaterialTheme.colorScheme.primary,
@@ -220,11 +244,15 @@ private fun TimetableHeader(
                     Icon(Icons.Rounded.ChevronLeft, contentDescription = "上一周")
                 }
                 Text(
-                    text = "第 ${state.week} / ${state.totalWeeks} 周",
+                    text = if (state.isExamWeek) {
+                        "第 ${state.week} 周 · 考试周"
+                    } else {
+                        "第 ${state.week} / ${state.totalWeeks} 周"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                IconButton(onClick = onNext, enabled = state.week < state.totalWeeks) {
+                IconButton(onClick = onNext, enabled = state.week < state.lastWeek) {
                     Icon(Icons.Rounded.ChevronRight, contentDescription = "下一周")
                 }
                 Spacer(Modifier.weight(1f))
@@ -332,6 +360,7 @@ private fun WeekdayHeader(state: TimetableUiState) {
 private fun TimetableGrid(
     state: TimetableUiState,
     onSelect: (CourseSession) -> Unit,
+    onSelectExam: (ExamEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val periodWidth = 38.dp
@@ -432,6 +461,21 @@ private fun TimetableGrid(
                                 onClick = { onSelect(session) },
                             )
                         }
+                        day.exams.forEach { exam ->
+                            val periods = exam.gridPeriodRange()
+                            val blockHeight = cellHeight *
+                                (periods.last - periods.first + 1).toFloat() - 3.dp
+                            ExamBlock(
+                                exam = exam,
+                                blockHeight = blockHeight,
+                                modifier = Modifier
+                                    .offset(y = cellHeight * (periods.first - 1).toFloat() + 1.5.dp)
+                                    .fillMaxWidth()
+                                    .height(blockHeight)
+                                    .padding(horizontal = 1.5.dp),
+                                onClick = { onSelectExam(exam) },
+                            )
+                        }
                     }
                 }
             }
@@ -502,6 +546,74 @@ private fun CourseBlock(
     }
 }
 
+@Composable
+private fun ExamBlock(
+    exam: ExamEvent,
+    blockHeight: Dp,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val accent = parseHexColor(exam.colorHex, MaterialTheme.colorScheme.tertiary)
+    val compactVenue = exam.venue.substringAfterLast('·').trim().ifBlank { exam.venue }
+    val maxLines = when {
+        blockHeight >= 100.dp -> 3
+        blockHeight >= 70.dp -> 2
+        else -> 1
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        color = accent.copy(alpha = 0.15f),
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = "考试",
+                fontSize = 7.sp,
+                lineHeight = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.82f),
+            )
+            Text(
+                text = exam.title,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.weight(1f))
+            if (blockHeight >= 70.dp) {
+                Text(
+                    text = exam.startTime.toString(),
+                    fontSize = 7.sp,
+                    lineHeight = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+                )
+            }
+            if (blockHeight >= 100.dp && compactVenue.isNotBlank()) {
+                Text(
+                    text = compactVenue,
+                    fontSize = 7.sp,
+                    lineHeight = 9.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.68f),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SessionDetailSheet(
@@ -556,6 +668,77 @@ private fun SessionDetailSheet(
             HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
             Text(
                 text = "数据来自本地数据库。当前版本先保证离线可用，接入学校接口后会自动更新。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text("关闭")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExamDetailSheet(
+    exam: ExamEvent,
+    onDismiss: () -> Unit,
+) {
+    val accent = parseHexColor(exam.colorHex, MaterialTheme.colorScheme.tertiary)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .background(accent, CircleShape),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = exam.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(7.dp),
+                ) {
+                    Text(
+                        text = "考试",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            DetailRow(
+                Icons.Rounded.DateRange,
+                "日期",
+                "${TimeUtils.formatFullDate(exam.date)} · ${
+                    TimeUtils.weekdayLabels[exam.date.dayOfWeek.value - 1]
+                }",
+            )
+            DetailRow(Icons.Rounded.Schedule, "时间", exam.timeRange)
+            DetailRow(
+                Icons.Rounded.LocationOn,
+                "地点",
+                exam.venue.ifBlank { "未公布" },
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+            Text(
+                text = "来自教务考试同步，保存在倒数日中。重新同步会更新考试时间和地点；考试也会显示在课表和日程里。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
