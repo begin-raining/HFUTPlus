@@ -168,6 +168,7 @@
   - AI 管家打开成绩单的口令和导航映射由 `LocalAssistantCommandTest` 与 `HFUTPlusApp` 的 `GRADES` 分支覆盖；本轮未用真机输入中文口令做 AI 页面跳转验证。
   - 自动验证：`testDebugUnitTest` 122 项、`lintDebug`、`assembleDebug` 通过；真机运行后 `logcat -b crash -d` 无输出。
   - V2564A 本轮未连接，仍为 v0.20.0。
+  - v0.24.0 发布：GitHub Release `v0.24.0` 已创建，`app-debug.apk`（26,775,890 字节，digest `sha256:763241457f3af7ac6d9ea7b22c1d995053a89fda2a54b6a9d17c185e15d573ea`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.24.0`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
 
