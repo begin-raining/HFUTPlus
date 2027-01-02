@@ -21,6 +21,9 @@ class LocalAssistantCommandTest {
         assertEquals(AssistantPage.AGENDA_INBOX, LocalAssistant.command("打开收集箱")?.page)
         assertEquals(AssistantPage.SETTINGS, LocalAssistant.command("去我的")?.page)
         assertEquals(AssistantPage.PORTAL_EXAM_SYNC, LocalAssistant.command("打开考试同步")?.page)
+        assertEquals(AssistantPage.STUDY, LocalAssistant.command("打开学习通")?.page)
+        assertEquals(AssistantPage.STUDY, LocalAssistant.command("打开教学平台")?.page)
+        assertEquals(AssistantPage.YUKETANG, LocalAssistant.command("打开雨课堂")?.page)
     }
 
     @Test

@@ -20,6 +20,8 @@ enum class AssistantPage(
     COUNTDOWN("countdown", "倒数日"),
     PORTAL_SYNC("portal_timetable_sync", "教务课表同步"),
     PORTAL_EXAM_SYNC("portal_exam_sync", "教务考试同步"),
+    STUDY("study", "教学平台"),
+    YUKETANG("yuketang", "雨课堂"),
     ;
 
     companion object {

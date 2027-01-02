@@ -8,6 +8,8 @@
         <exclude domain="sharedpref" path="yun_accounts_secure.xml" />
         <exclude domain="sharedpref" path="yun_logs.xml" />
         <exclude domain="sharedpref" path="portal_secure.xml" />
+        <exclude domain="sharedpref" path="study_secure.xml" />
+        <exclude domain="root" path="app_webview" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="hfutplus_secure.xml" />
@@ -17,5 +19,7 @@
         <exclude domain="sharedpref" path="yun_accounts_secure.xml" />
         <exclude domain="sharedpref" path="yun_logs.xml" />
         <exclude domain="sharedpref" path="portal_secure.xml" />
+        <exclude domain="sharedpref" path="study_secure.xml" />
+        <exclude domain="root" path="app_webview" />
     </device-transfer>
 </data-extraction-rules>

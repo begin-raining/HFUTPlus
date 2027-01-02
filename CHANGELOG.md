@@ -2,6 +2,27 @@
 
 格式：SemVer（`MAJOR.MINOR.PATCH`），每个可安装版本对应一个 Git tag 和 `releases/vX.Y.Z/`。
 
+## v0.23.0 — 2027-01-02
+
+- 新增“教学平台”全屏页（“我的 → 教学平台”），包含作业 / 通知 / 课件 / 雨课堂四个页签；从 AI 管家也能用“打开学习通 / 教学平台 / 雨课堂”或模型动作打开。
+- 学习通只读读取：
+  - 登录在 App 内置 WebView 中由用户自行完成，不读取输入框、不保存密码；检测到登录状态后点“读取数据”，用课程接口校验 Cookie，成功后用 Android Keystore 加密保存 Cookie，并清掉 WebView 自己的 Cookie 库。
+  - 只读接口：课程列表（`backclazzdata`）；各课程作业列表（`phone/moocAnalysis/workList`）和未交作业详情/截止时间；学习通收件箱通知（`notice.chaoxing.com/apis/other/getNoticeList`，最多 3 页）；教师课件列表（`getStudentCourseWareList`）。
+  - UI：作业展示课程、标题、状态（未交/已过期/待批阅/已完成）、截止时间和成绩；通知展示未读标记、摘要和时间；课件先选课程，再浏览教师课件根目录与文件夹，文件只列出元数据。
+  - 会话失效/登录页/验证页转换为明确错误，提示重新登录；API 数据只保存在当前页面内存，不写入 Room。退出登录清掉加密 Cookie、WebView Cookie 和页面数据。
+  - 备份排除：新增 `study_secure.xml`（加密 Cookie）和 `app_webview`（WebView 数据）排除规则；未新增权限与第三方依赖。
+- 雨课堂安全替代：
+  - 页面从本机课表筛选今天课程，按当前时间显示“正在上课 / 即将上课（30 分钟内）/ 未开始 / 已结束”，正在上课/即将上课的课程高亮；
+  - 提供“打开雨课堂网页”按钮，由用户自己打开官方入口手动签到；提供仅本机的“我已手动签到”勾选记录；
+  - **不登录雨课堂、不调用 `classroom/on-lesson` / WebSocket / `/api/v3/lesson/checkin`，不实现自动签到**。参考实现（HFUTBox 的 ykt.js，其雨课堂模块源自 MIT 项目工小湖）的完整协议流程、动态二维码路径和不实现原因写入 `docs/27-yuketang-checkin-principle.md`。
+- AI 扩展：`AssistantPage` 新增 `study`（教学平台）与 `yuketang`（雨课堂页签）；本地口令“打开学习通/教学平台/打开雨课堂”可直接切到对应页签，同时更新 AI 能力说明与文档。
+- 自动化：新增 `ChaoxingParsersTest`（7 项）、`StudyClassSlotsTest`（3 项）；`LocalAssistantCommandTest` 补充新页面命令断言；`testDebugUnitTest` 106 项、`lintDebug`、`assembleDebug` 通过。
+- 真机（V2154A / Android 14）：从 v0.22.0（versionCode 27）覆盖安装到 v0.23.0（versionCode 28），未卸载、未清数据；Room v3，16 门课 / 30 个时间段 / 6 条待办（5 未完成 / 1 已完成）/ 5 条教务考试倒数日保留。
+  - 已验证：“我的 → 教学平台”入口、未登录引导、四个页签；点“登录学习通”后真实学习通登录页在内置 WebView 加载；未登录时点“读取数据”得到“学习通会话无效”并留在登录页；取消后回到未登录引导；雨课堂页签在周六显示“今天没有课”空状态；`logcat -b crash -d` 为空。
+  - **未验证**：没有学习通账号登录态，作业/通知/课件/文件夹的真实 API 与解析结果未在真机上读取成功；需要在本人账号登录后补验。V2564A 本轮未连接，仍停在 v0.20.0。
+- 参考与边界：协议事实来自公开开源项目（xxt-Tool MIT、mini-hbut GPL 文档）；独立实现，没有复制其代码/资源；详见 `docs/26-learning-platform.md`、`docs/27-yuketang-checkin-principle.md` 和根目录 `THIRD_PARTY_NOTICES.md`。
+- 数据兼容：Room 仍为 v3，无数据库迁移；SharedPreferences 新增学习通加密 Cookie 和雨课堂手动勾选两个文件。回退到 v0.22.0 会失去教学平台和雨课堂助手，其他数据保留。
+
 ## v0.22.0 — 2027-01-02
 
 - AI 管家图片识别：

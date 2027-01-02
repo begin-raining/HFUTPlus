@@ -44,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hfutplus.companion.core.model.AssistantPage
+import com.hfutplus.companion.core.model.StudyTab
 import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.data.update.UpdateState
 import com.hfutplus.companion.feature.agenda.AgendaScreen
@@ -60,6 +61,7 @@ import com.hfutplus.companion.feature.portal.PortalSyncScreen
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
 import com.hfutplus.companion.feature.settings.SettingsScreen
+import com.hfutplus.companion.feature.study.StudyScreen
 import com.hfutplus.companion.feature.timetable.TimetableScreen
 import com.hfutplus.companion.feature.yun.YunRunScreen
 
@@ -90,7 +92,7 @@ fun HFUTPlusApp() {
     val currentRoute = backStackEntry?.destination?.route
     val fullScreen = currentRoute == "bills" || currentRoute == "countdown" ||
         currentRoute == "payment-code" || currentRoute == "portal-sync" ||
-        currentRoute == "portal-exam-sync" ||
+        currentRoute == "portal-exam-sync" || currentRoute == "study" ||
         currentRoute?.startsWith("recharge") == true
     val updateState by container.updateRepository.state.collectAsStateWithLifecycle()
     val hasUpdateNotice = updateState is UpdateState.Available ||
@@ -142,6 +144,14 @@ fun HFUTPlusApp() {
             AssistantPage.COUNTDOWN -> navController.navigate("countdown")
             AssistantPage.PORTAL_SYNC -> navController.navigate("portal-sync")
             AssistantPage.PORTAL_EXAM_SYNC -> navController.navigate("portal-exam-sync")
+            AssistantPage.STUDY -> {
+                container.studyTabRequestStore.request(StudyTab.WORKS)
+                navController.navigate("study")
+            }
+            AssistantPage.YUKETANG -> {
+                container.studyTabRequestStore.request(StudyTab.YUKETANG)
+                navController.navigate("study")
+            }
         }
     }
 
@@ -333,6 +343,7 @@ fun HFUTPlusApp() {
                         onOpenPaymentCode = { navController.navigate("payment-code") },
                         onOpenPortalSync = { navController.navigate("portal-sync") },
                         onOpenPortalExamSync = { navController.navigate("portal-exam-sync") },
+                        onOpenStudy = { navController.navigate("study") },
                         onOpenOnboarding = { replayOnboarding = true },
                         onOpenSetupGuide = { replaySetupGuide = true },
                     )
@@ -359,6 +370,12 @@ fun HFUTPlusApp() {
                             openTab(Dest.TIMETABLE.route)
                         },
                         onOpenCountdown = ::openCountdownFromSync,
+                    )
+                }
+                composable("study") {
+                    StudyScreen(
+                        container = container,
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable("bills") {

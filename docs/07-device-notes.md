@@ -9,7 +9,7 @@
 - 连接方式：USB 调试，`adb devices` 可见
 - 当前安装包：`com.hfutplus.companion` / 0.20.0（2027-01-02 从 0.14.0 覆盖升级）
 
-- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证，之后在 v0.18.1 / v0.19.0 / v0.20.0 / v0.21.0 / v0.22.0 上继续验收；2026-12-31 曾升级到 v0.16.0（versionCode 20）。
+- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证，之后在 v0.18.1 / v0.19.0 / v0.20.0 / v0.21.0 / v0.22.0 / v0.23.0 上继续验收；2026-12-31 曾升级到 v0.16.0（versionCode 20）。
 
 ## 已验证
 
@@ -148,6 +148,14 @@
   - 未进行的验证：本机无模型 Key，未实际调用视觉模型，也未在真机走模型 actions；没有连接 V2564A（仍为 v0.20.0）。多模态请求体由 `AssistantRequestFactoryTest` 覆盖，动作解析由 `AssistantReplyParserTest` 覆盖，离线命令由 `LocalAssistantCommandTest` 覆盖。
   - 自动验证：`testDebugUnitTest` 96 项、`lintDebug`、`assembleDebug` 通过；真机运行后 `logcat -b crash -d` 无输出。
   - v0.22.0 发布：GitHub Release `v0.22.0` 已创建，`app-debug.apk`（26,641,594 字节，digest `sha256:aaaf9e39605bd1c6dd64740c7b3ec9dce3a09e794a14797f16c1de335e418bff`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.22.0`。
+- v0.23.0 验证（2027-01-02，V2154A / Android 14）：从 v0.22.0（versionCode 27）覆盖安装到 v0.23.0（versionCode 28），未卸载、未清数据。
+  - 包信息：`firstInstallTime=2026-12-28 00:42:57` 未变；`versionName=0.23.0`、`versionCode=28`；签名证书 SHA-256 仍为 `048638f5f2c0120b312e4df611cc4ba7b1989d128232f014ccf190b424837d64`。
+  - 安装包核对：构建的 `app-debug.apk` 为 26,807,365 字节，SHA-256 `c5721187c104b2400035ce40f5bd83b853a1a794cc9f5f03238d106faa22382b`；手机已安装 `base.apk` 哈希与构建 APK 相同。
+  - 数据：Room `user_version=3`，`courses=16`、`sessions=30`、`todos=6`（5 未完成 / 1 已完成）；`countdowns.xml` 仍有 5 条 `PORTAL_EXAM`；没有 `study_secure.xml`（未成功登录学习通，符合预期）。
+  - 已进入“我的 → 教学平台”：四页签（作业/通知/课件/雨课堂）可见，未登录的作业页签显示“连接学习通”引导；雨课堂页签显示“雨课堂手动签到助手”“打开雨课堂网页”和“今天没有课”（当天为周六、课表无课）。
+  - 点“登录学习通”后，真实学习通登录页在内置 WebView 加载（手机号/密码、隐私政策、验证码登录等入口可见）；未登录时点“读取数据”显示“学习通会话无效”并留在登录页，取消后回到教学平台未登录引导。
+  - **未验证**：无学习通账号登录态，作业/通知/课件/文件夹的真实接口数据与页面均未在真机读取成功；需要本人登录后补验。没有雨课堂账号登录，雨课堂页签未进行真实签到状态验证；V2564A 本轮未连接，仍为 v0.20.0。
+  - 自动验证：`testDebugUnitTest` 106 项、`lintDebug`、`assembleDebug` 通过；`logcat -b crash -d` 无输出。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
 

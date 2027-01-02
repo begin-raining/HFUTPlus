@@ -64,6 +64,13 @@ object LocalAssistant {
         "考试同步" to AssistantPage.PORTAL_EXAM_SYNC,
         "考试安排" to AssistantPage.PORTAL_EXAM_SYNC,
         "教务考试" to AssistantPage.PORTAL_EXAM_SYNC,
+        "学习通" to AssistantPage.STUDY,
+        "超星" to AssistantPage.STUDY,
+        "教学平台" to AssistantPage.STUDY,
+        "学习平台" to AssistantPage.STUDY,
+        "作业" to AssistantPage.STUDY,
+        "雨课堂" to AssistantPage.YUKETANG,
+        "雨课堂助手" to AssistantPage.YUKETANG,
     )
 
     private val commandPrefixes = listOf(

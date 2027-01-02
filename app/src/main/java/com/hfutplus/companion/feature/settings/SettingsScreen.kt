@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -135,6 +136,7 @@ fun SettingsScreen(
     onOpenPaymentCode: () -> Unit,
     onOpenPortalSync: () -> Unit,
     onOpenPortalExamSync: () -> Unit,
+    onOpenStudy: () -> Unit,
     onOpenOnboarding: () -> Unit,
     onOpenSetupGuide: () -> Unit,
 ) {
@@ -351,6 +353,26 @@ fun SettingsScreen(
                         }
                         Text(
                             text = "读取本人教务系统课表和考试安排，先预览差异再写入。课表替换本地课表，考试只更新“教务考试”倒数日；密码不保存。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                SettingsSection.LEARNING -> item {
+                    SettingsCard(
+                        title = "教学平台",
+                        icon = Icons.Rounded.MenuBook,
+                        action = {
+                            TextButton(onClick = onOpenStudy) { Text("打开") }
+                        },
+                    ) {
+                        Text(
+                            "学习通：只读读取作业、通知和教师课件；需要你在 App 内置页面登录，Cookie 加密保存。",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            "雨课堂：按课表展示今天课程，只记录你手动勾选的“已签到”；不会自动签到或提交。",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),

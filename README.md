@@ -53,6 +53,8 @@
 - AI 管家：第 5 个 Tab；DeepSeek 主用 + MiMo 备用；Key 存 Keystore；上下文预览；没 Key 也能本地回答。v0.22.0 起可从系统照片选择器附一张截图/照片，通过 OpenAI 兼容多模态请求识别其中的文字；图片只在点发送后上传，要求所选模型支持 `image_url` 输入。
 - 云运动（v0.18.1）：第 4 个 Tab；修正合工大官方学校列表地址（`:8088/m-api`）并自动迁移旧默认地址；学号密码登录、Token 导入、全部验证、一键重登；顶部展示本学期“运动次数 / 任务次数 / 有效次数”、进度和累计里程；连通检测按 DNS / TCP / HTTP 网关 / 接口逐条展示，不再默认提示“需要校园网”；保留历史抓取路线、现有路线库、快速/路线模式和已有每周定时（未新增多路线或自动执行逻辑）。v0.18.1 已在 V2154A 上用真实账号验证登录、统计、连通检测和一键重登。
 - AI 本地命令与操作（v0.22.0）：不配置模型也能说“我要跑步”“打开课表”“加个待办：明天交作业（日期明确）”“加个收集箱：买水”，本地识别后切页或弹出确认；配置模型后可识图、提议添加待办/收集箱、改截止、完成待办、添加倒数日，并可提议打开白名单页面。写操作和模型页面动作必须先确认；付款码、充值/缴费、登录/密码、自动跑步/代跑、自动签到、删除数据、安装更新不代操作。详见 [docs/25-ai-assistant-usage.md](docs/25-ai-assistant-usage.md)。
+- 教学平台（v0.23.0）：“我的 → 教学平台”。学习通在内置 WebView 由本人登录后，只读读取作业清单、通知和教师课件（支持文件夹），Cookie 用 Keystore 加密保存；页面有作业/通知/课件/雨课堂四个页签。**真实学习通数据尚待在本人账号登录后补验**，本轮只验证了登录页和未登录提示；协议、解析和限制见 [docs/26-learning-platform.md](docs/26-learning-platform.md)。
+- 雨课堂安全助手（v0.23.0）：只读取本机课表，在页面高亮今天正在上课/即将上课的课程，允许手动勾选“我已签到（仅本机记录）”并打开官方雨课堂网页；**不登录雨课堂、不调用签到接口、不自动签到**。参考实现原理和边界见 [docs/27-yuketang-checkin-principle.md](docs/27-yuketang-checkin-principle.md)。
 - 学习通通知：授权通知使用权后，把系统推送转成待办（不登录、不读收件箱接口）。
 - 桌面小组件：今日课程、待办数量、逾期/余额提醒；背景与强调色跟随主题色和深浅模式。
 - 应用内更新：设置 → 版本与更新；读取公开 GitHub Release，校验 SHA-256、包名、versionCode 和签名后拉起系统安装器，覆盖安装保留本地数据。首次安装需要在系统里授权“安装未知应用”。v0.15.0 起应用启动/回前台时自动检测（每 12 小时最多一次），发现新版本会在“我的”Tab 显示小圆点。
@@ -62,7 +64,7 @@
 
 ## 版本与回退
 
-- 当前源码版本：`v0.22.0`
+- 当前源码版本：`v0.23.0`
 - **历史安装包**：每个版本都有对应的 Git tag 与 GitHub Release，附件包含 `app-debug.apk`、`SHA256.txt`、`RELEASE.md`（后几版还有 `ROLLBACK.md`），在 [Releases](https://github.com/begin-raining/HFUTPlus/releases) 下载
 - 本机副本仍保留在 `releases/vX.Y.Z/`（APK 不进 Git，避免仓库体积膨胀）
 - 回退源码：`git checkout v0.9.0`
@@ -74,6 +76,7 @@
 - v0.20.0 新增考试安排同步；Room 仍为 v3，无数据库迁移。回退到 v0.19.0 会保留倒数日，但教务考试会以普通倒数日显示，旧版没有考试入口；若在旧版编辑/新增倒数日，来源字段会被旧版丢弃，再升级同步时可能重复添加考试，需要手动清理旧普通条目。
 - v0.21.0 新增 Tab 横滑、考试入课表、日程课程与考试合并、首页待办剩余天数；Room 仍为 v3，无数据库迁移。回退到 v0.20.0 会失去这些展示与手势，倒数日、课程、待办保留；考试仍可在倒数日里看到。
 - v0.22.0 新增 AI 图片识别、白名单页面动作、本地切页/添加待办口令和更多确认动作；Room 仍为 v3，无数据库迁移，不新增权限。回退到 v0.21.0 会失去图片识别和这些 AI 动作，原有课表、待办、倒数日保留。
+- v0.23.0 新增教学平台（学习通只读）与雨课堂手动助手；新增 `study_secure.xml`（加密 Cookie）和 `study_yuketang_manual.xml`（手动勾选），Room 仍为 v3，无数据库迁移。回退到 v0.22.0 会失去教学平台入口和雨课堂助手，其他数据保留；学习通真实数据读取尚未在本人账号下真机验证。
 - 详细规范：[docs/09-versioning.md](docs/09-versioning.md)
 
 ## 快速开始
@@ -117,11 +120,13 @@ app/src/main/java/com/hfutplus/companion/
   data/repository/     仓库与未配置网关的空实现
   data/settings/       DataStore 设置、引导状态
   data/portal/         教务 CAS/EAMS 会话、课表与考试解析（仅本人只读）
+  data/study/          学习通加密会话、只读协议解析与雨课堂手动勾选
   data/yun/            云运动账号、Token、日志与路线存储
   data/update/         GitHub Releases 检查、校验与系统安装
   feature/home/        首页
   feature/onboarding/  首次引导与账号设置指南
   feature/timetable/   课表模式
+  feature/study/       教学平台（学习通只读、雨课堂手动助手）
   feature/agenda/      日程模式
   feature/todo/        待办与收集箱（嵌在日程 Tab）
   feature/yun/         云运动助手
@@ -167,6 +172,9 @@ tools/                 构建、安装、ADB 采集脚本
 - [教务考试安排同步与倒数日（v0.20.0）](docs/23-exam-sync.md)
 - [横向 Tab、考试入课表与日程课程（v0.21.0）](docs/24-tab-swipe-exam-timetable.md)
 - [AI 管家使用与安全能力（v0.22.0）](docs/25-ai-assistant-usage.md)
+- [教学平台：学习通只读读取（v0.23.0）](docs/26-learning-platform.md)
+- [雨课堂签到原理与安全替代（v0.23.0）](docs/27-yuketang-checkin-principle.md)
+- [第三方参考与许可说明](THIRD_PARTY_NOTICES.md)
 - [云运动模块与每周定时](docs/12-yun-run.md)
 
 ## 重要假设（需要你确认）

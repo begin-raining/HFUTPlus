@@ -20,6 +20,10 @@ import com.hfutplus.companion.data.repository.UnconfiguredDshBridgeGateway
 import com.hfutplus.companion.data.repository.UnconfiguredLedgerGateway
 import com.hfutplus.companion.data.settings.OnboardingStore
 import com.hfutplus.companion.data.settings.SettingsRepository
+import com.hfutplus.companion.data.study.ChaoxingCookieJar
+import com.hfutplus.companion.data.study.StudyRepository
+import com.hfutplus.companion.data.study.StudySessionStore
+import com.hfutplus.companion.data.study.YuketangManualLogStore
 import com.hfutplus.companion.data.update.UpdateRepository
 import com.hfutplus.companion.data.weather.WeatherRepository
 import com.hfutplus.companion.data.yun.YunAccountStore
@@ -30,6 +34,7 @@ import com.hfutplus.companion.data.yun.YunRouteStore
 import com.hfutplus.companion.data.yun.YunSettingsRepository
 import com.hfutplus.companion.feature.agenda.AgendaSectionRequestStore
 import com.hfutplus.companion.feature.settings.SettingsFocusRequestStore
+import com.hfutplus.companion.feature.study.StudyTabRequestStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +54,11 @@ class AppContainer(context: Context) {
     val todoRepository = TodoRepository(database.todoDao())
     val agendaSectionRequestStore = AgendaSectionRequestStore()
     val settingsFocusRequestStore = SettingsFocusRequestStore()
+    val studySessionStore = StudySessionStore(context.applicationContext)
+    val studyRepository = StudyRepository(studySessionStore)
+    val studyCookieJar = ChaoxingCookieJar()
+    val studyTabRequestStore = StudyTabRequestStore()
+    val yuketangManualLogStore = YuketangManualLogStore(context.applicationContext)
 
     val campusCardRepository = CampusCardRepository(
         context.applicationContext,
