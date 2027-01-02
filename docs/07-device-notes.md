@@ -136,6 +136,7 @@
   - 本次没有重新执行教务登录或考试同步；只读已保存的 5 场考试。当前设备上的考试日期都在第 19 周内，未在真机触发“考试周”标签，`lastTimetableWeek()` 由 3 项单测覆盖。
   - 自动验证：`testDebugUnitTest` 84 项、`lintDebug`、`assembleDebug` 通过；真机运行后 `logcat -b crash -d` 无输出。
   - V2564A 本轮未出现在 `adb devices` 中，仍停留在 v0.20.0（前一次已完成数据迁移），未升级到 v0.21.0；重连后可用同一个 v0.21.0 APK 覆盖安装，Room 与 SharedPreferences 均无 schema/键变化。
+  - v0.21.0 发布：GitHub Release `v0.21.0` 已创建，`app-debug.apk`（26,452,468 字节，digest `sha256:1b80fb6022dbc33387f5d6d1100fec63ec8659285541f39908f62e4f35e3946a`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.21.0`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
 
