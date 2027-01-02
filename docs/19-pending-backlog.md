@@ -29,7 +29,7 @@
 - [x] 真机（V2154A）：从 v0.22.0（versionCode 27）覆盖到 v0.23.0（versionCode 28）；静态入口、未登录引导、四页签、学习通登录页 WebView、未登录读取错误提示、周六雨课堂空状态均通过；课表/待办/考试倒数日数据保留，crash buffer 为空。
 - [ ] 真实学习通账号联调：作业、通知、课件的真实接口与解析尚未验证；V2564A 本轮未连接（仍为 v0.20.0）。这是 v0.23.0 的主要缺口。
 - [ ] 雨课堂在有课工作日的真机课程卡片/手动勾选 UI 验证；当前只有单测覆盖课程槽位与勾选合并。
-- [ ] 发布：待 GitHub Release 创建后补充链接（见 CHANGELOG 与 docs/07-device-notes.md）。
+- [x] 已发布：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.23.0`（`app-debug.apk` 26,807,365 字节，SHA-256 `c5721187c104b2400035ce40f5bd83b853a1a794cc9f5f03238d106faa22382b`）。
 
 ## 已完成（v0.22.0）
 

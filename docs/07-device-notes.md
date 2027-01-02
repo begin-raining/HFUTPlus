@@ -156,6 +156,7 @@
   - 点“登录学习通”后，真实学习通登录页在内置 WebView 加载（手机号/密码、隐私政策、验证码登录等入口可见）；未登录时点“读取数据”显示“学习通会话无效”并留在登录页，取消后回到教学平台未登录引导。
   - **未验证**：无学习通账号登录态，作业/通知/课件/文件夹的真实接口数据与页面均未在真机读取成功；需要本人登录后补验。没有雨课堂账号登录，雨课堂页签未进行真实签到状态验证；V2564A 本轮未连接，仍为 v0.20.0。
   - 自动验证：`testDebugUnitTest` 106 项、`lintDebug`、`assembleDebug` 通过；`logcat -b crash -d` 无输出。
+  - v0.23.0 发布：GitHub Release `v0.23.0` 已创建，`app-debug.apk`（26,807,365 字节，digest `sha256:c5721187c104b2400035ce40f5bd83b853a1a794cc9f5f03238d106faa22382b`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.23.0`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
 
