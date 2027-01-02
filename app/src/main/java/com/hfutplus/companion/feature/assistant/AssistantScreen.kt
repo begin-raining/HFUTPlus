@@ -1,5 +1,11 @@
 package com.hfutplus.companion.feature.assistant
 
+import android.graphics.BitmapFactory
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,12 +26,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.AlertDialog
@@ -42,10 +53,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -53,13 +70,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hfutplus.companion.AppContainer
 import com.hfutplus.companion.core.model.AssistantAction
+import com.hfutplus.companion.core.model.AssistantImage
+import com.hfutplus.companion.core.model.AssistantPage
+import com.hfutplus.companion.core.model.TodoBucket
 import com.hfutplus.companion.core.design.headerBrush
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 @Composable
 fun AssistantScreen(
     container: AppContainer,
     onOpenAssistantSettings: () -> Unit,
+    onOpenPage: (AssistantPage) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val viewModel: AssistantViewModel = viewModel(
         factory = AssistantViewModel.factory(
             container.assistantGateway,
@@ -67,23 +92,50 @@ fun AssistantScreen(
             container.assistantKeyStore,
             container.settingsRepository,
             container.todoRepository,
+            container.countdownStore,
         ),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     var input by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
+    var imageLoading by remember { mutableStateOf(false) }
+    val currentOnOpenPage by rememberUpdatedState(onOpenPage)
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            imageLoading = true
+            scope.launch {
+                AssistantImageLoader.loadJpeg(context, uri)
+                    .onSuccess { viewModel.attachImage(it) }
+                    .onFailure {
+                        Toast.makeText(
+                            context,
+                            "无法读取图片：${it.message ?: "未知错误"}",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                imageLoading = false
+            }
+        }
+    }
     val quickPrompts = listOf(
         "今天有什么课？",
         "本周哪里有空？",
         "还有哪些待办？",
+        "我要跑步",
+        "加个待办：明天交概率论作业",
         "电费/水控够用吗？",
         "今天要带伞吗？",
-        "加个待办：明天交概率论作业",
     )
 
     LaunchedEffect(Unit) {
         viewModel.refreshModelStatus()
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.navigationEvents.collect { currentOnOpenPage(it) }
     }
     LaunchedEffect(state.messages.size) {
         if (state.messages.isNotEmpty()) {
@@ -120,11 +172,17 @@ fun AssistantScreen(
                         Text("AI 管家", style = MaterialTheme.typography.headlineMedium)
                     }
                     Text(
-                        if (state.isModelReady) "云端模型已就绪 · 只给建议，不直接改数据"
-                        else "本地模式 · 课表/待办/余额照样能问",
+                        if (state.isModelReady) {
+                            "云端已就绪 · 可识图/切页 · 写入确认"
+                        } else {
+                            "本地模式 · 可切页问答 · 识图需模型"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                IconButton(onClick = { showHelp = true }) {
+                    Icon(Icons.Rounded.HelpOutline, contentDescription = "管家能做什么")
                 }
                 if (state.messages.isNotEmpty()) {
                     IconButton(onClick = viewModel::clearChat) {
@@ -179,7 +237,8 @@ fun AssistantScreen(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = if (state.isModelReady) {
-                        "将发送：${state.contextSummary}"
+                        "将发送：${state.contextSummary}" +
+                            if (state.pendingImage != null) " · 图片 1 张" else ""
                     } else {
                         "本地上下文：${state.contextSummary}"
                     },
@@ -220,7 +279,11 @@ fun AssistantScreen(
                             strokeWidth = 2.dp,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("管家正在思考…", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (state.messages.lastOrNull()?.image != null) "管家正在看图…"
+                            else "管家正在思考…",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                 }
             }
@@ -231,38 +294,71 @@ fun AssistantScreen(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 2.dp,
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.Bottom,
             ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("问课程、待办、余额、天气…") },
-                    maxLines = 4,
-                    shape = RoundedCornerShape(18.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                )
-                Spacer(Modifier.width(6.dp))
-                IconButton(
-                    onClick = {
-                        val text = input
-                        input = ""
-                        viewModel.send(text)
-                    },
-                    enabled = input.isNotBlank() && !state.isLoading,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                ) {
-                    Icon(
-                        Icons.Rounded.Send,
-                        contentDescription = "发送",
-                        tint = MaterialTheme.colorScheme.primary,
+                if (imageLoading || state.pendingImage != null) {
+                    PendingImageRow(
+                        image = state.pendingImage,
+                        isLoading = imageLoading,
+                        modelReady = state.isModelReady,
+                        onRemove = viewModel::clearPendingImage,
                     )
+                    Spacer(Modifier.height(6.dp))
+                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    IconButton(
+                        onClick = {
+                            imagePicker.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        },
+                        enabled = !state.isLoading && !imageLoading,
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.AddPhotoAlternate,
+                            contentDescription = "添加图片",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text(
+                                if (state.pendingImage != null) "补充提问，或直接发送识别…"
+                                else "问课程、待办、余额、天气…",
+                            )
+                        },
+                        maxLines = 4,
+                        shape = RoundedCornerShape(18.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    IconButton(
+                        onClick = {
+                            val text = input
+                            input = ""
+                            viewModel.send(text)
+                        },
+                        enabled = (input.isNotBlank() || state.pendingImage != null) &&
+                            !state.isLoading && !imageLoading,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Send,
+                            contentDescription = "发送",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
@@ -273,13 +369,63 @@ fun AssistantScreen(
             onDismissRequest = { showPreview = false },
             title = { Text(if (state.isModelReady) "将发送给模型的内容" else "本地读取的上下文") },
             text = {
-                Text(
-                    state.contextPreview.ifBlank { "暂无上下文" },
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Column {
+                    Text(
+                        state.contextPreview.ifBlank { "暂无上下文" },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (state.pendingImage != null) {
+                        Text(
+                            "\n已选择 1 张图片；点发送时才会随消息发送。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(onClick = { showPreview = false }) { Text("知道了") }
+            },
+        )
+    }
+
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text("AI 管家能做什么") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "• 直接命令：“打开课表”“去日程”“我要跑步”等由本地识别，无需模型；付款码、充值、登录、自动跑步/自动签到不会执行。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "• 图片识别：点输入框左侧图片按钮选择截图或照片；只在点发送后随消息发送。需要模型支持图片输入。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "• 写操作：可以用“加个待办：明天交作业”这类带明确日期的离线口令，或“加个收集箱：买水”；配置模型后可识别更自由的说法、修改截止、完成待办、添加倒数日。确认后才写入。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "• 页面动作：模型提出的打开页面建议也会先显示确认框。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "• 明确不做：付款码、充值/缴费/支付、账号登录/密码/验证码、自动跑步/代跑、自动签到、删除数据、安装更新。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "• 图片会压缩为最大边 1600px 的 JPEG，不保存到磁盘，也不申请相册权限。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) { Text("知道了") }
             },
         )
     }
@@ -294,7 +440,7 @@ fun AssistantScreen(
                         Text(describeAction(action), style = MaterialTheme.typography.bodySmall)
                     }
                     Text(
-                        "确认后才会写入本地数据库。",
+                        "确认后才会打开页面或写入本地数据；取消则什么都不做。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -312,14 +458,19 @@ fun AssistantScreen(
 
 private fun describeAction(action: AssistantAction): String = when (action) {
     is AssistantAction.AddTodo -> buildString {
-        append("添加待办：${action.title}")
-        action.dueDate?.let { append("（截止 $it）") }
-        append(" · 优先级 ${action.priority.label}")
+        append(if (action.bucket == TodoBucket.INBOX) "添加到收集箱：" else "添加待办：")
+        append(action.title)
+        if (action.bucket == TodoBucket.TODO) {
+            action.dueDate?.let { append("（截止 $it）") }
+            append(" · 优先级 ${action.priority.label}")
+        }
         if (action.notes.isNotBlank()) append("\n备注：${action.notes}")
     }
     is AssistantAction.SetTodoDue -> "修改待办截止：${action.title ?: action.todoId} → " +
         (action.dueDate?.toString() ?: "未指定日期")
     is AssistantAction.CompleteTodo -> "完成待办：${action.title ?: action.todoId}"
+    is AssistantAction.AddCountdown -> "添加倒数日：${action.title}（${action.date}）"
+    is AssistantAction.OpenPage -> "打开页面：${action.page.label}"
 }
 
 @Composable
@@ -340,7 +491,8 @@ private fun WelcomePanel(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("今天想先看什么？", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "我会读取你的课表、待办、余额和天气；没有配置模型也能用本地规则回答。",
+                    "我会读取你的课表、待办、余额和天气；点输入框左侧图片按钮可发截图或照片识别文字。" +
+                        "也可以直接说“打开课表”“我要跑步”。没有配置模型也能本地问答、切页和添加带日期的待办。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
@@ -370,6 +522,7 @@ private fun WelcomePanel(
 @Composable
 private fun MessageBubble(message: AssistantMessage) {
     val isUser = message.role == AssistantRole.USER
+    val imageBitmap = rememberAssistantImageBitmap(message.image)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
@@ -387,17 +540,31 @@ private fun MessageBubble(message: AssistantMessage) {
             shadowElevation = if (isUser) 0.dp else 1.dp,
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = message.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isUser) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface,
-                )
+                if (imageBitmap != null) {
+                    Image(
+                        bitmap = imageBitmap,
+                        contentDescription = "发送的图片",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                        contentScale = ContentScale.Fit,
+                    )
+                    if (message.content.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+                if (message.content.isNotBlank()) {
+                    Text(
+                        text = message.content,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isUser) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 if (!isUser) {
-                    val label = when {
-                        message.isLocal -> "本地规则回答"
-                        message.provider.isNotBlank() -> message.provider
-                        else -> ""
+                    val label = message.provider.ifBlank {
+                        if (message.isLocal) "本地规则回答" else ""
                     }
                     if (label.isNotBlank()) {
                         Text(
@@ -412,3 +579,61 @@ private fun MessageBubble(message: AssistantMessage) {
         }
     }
 }
+
+@Composable
+private fun PendingImageRow(
+    image: AssistantImage?,
+    isLoading: Boolean,
+    modelReady: Boolean,
+    onRemove: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (isLoading) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("正在准备图片…", style = MaterialTheme.typography.labelMedium)
+        } else {
+            val imageBitmap = rememberAssistantImageBitmap(image)
+            if (imageBitmap != null) {
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = "待发送的图片",
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "图片已附加",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (modelReady) {
+                        "随下一条消息发送；模型需支持图片输入"
+                    } else {
+                        "当前未启用云端模型，图片无法识别"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (modelReady) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                )
+            }
+            TextButton(onClick = onRemove, enabled = !isLoading) { Text("移除") }
+        }
+    }
+}
+
+@Composable
+private fun rememberAssistantImageBitmap(image: AssistantImage?): ImageBitmap? =
+    remember(image) {
+        image?.let {
+            runCatching {
+                BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }

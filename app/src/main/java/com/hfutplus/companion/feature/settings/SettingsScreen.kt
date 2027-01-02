@@ -841,6 +841,11 @@ private fun AssistantConfigDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    "图片识别会把所选图片随消息发送给模型；需要选择支持 OpenAI 兼容 image_url 图片输入的模型。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 Text("发送给模型的内容", style = MaterialTheme.typography.labelMedium)
                 PrivacyRow("课表", courses) { courses = it }

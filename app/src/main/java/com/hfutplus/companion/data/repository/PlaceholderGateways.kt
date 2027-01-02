@@ -2,6 +2,7 @@ package com.hfutplus.companion.data.repository
 
 import com.hfutplus.companion.core.model.AssistantContext
 import com.hfutplus.companion.core.model.AssistantGateway
+import com.hfutplus.companion.core.model.AssistantImage
 import com.hfutplus.companion.core.model.AssistantReply
 import com.hfutplus.companion.core.model.CampusCardGateway
 import com.hfutplus.companion.core.model.CampusCardSnapshot
@@ -31,7 +32,11 @@ class UnconfiguredLedgerGateway : LedgerGateway {
 class UnconfiguredAssistantGateway : AssistantGateway {
     override val isConfigured: Boolean = false
 
-    override suspend fun chat(message: String, context: AssistantContext): Result<AssistantReply> =
+    override suspend fun chat(
+        message: String,
+        context: AssistantContext,
+        image: AssistantImage?,
+    ): Result<AssistantReply> =
         Result.failure(UnsupportedOperationException("AI 管家尚未配置"))
 }
 

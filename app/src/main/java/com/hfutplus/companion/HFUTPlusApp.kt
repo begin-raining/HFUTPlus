@@ -43,6 +43,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.hfutplus.companion.core.model.AssistantPage
 import com.hfutplus.companion.core.model.UtilityKind
 import com.hfutplus.companion.data.update.UpdateState
 import com.hfutplus.companion.feature.agenda.AgendaScreen
@@ -116,6 +117,31 @@ fun HFUTPlusApp() {
         } else {
             navController.popBackStack()
             navController.navigate("countdown")
+        }
+    }
+    fun openAssistantPage(page: AssistantPage) {
+        when (page) {
+            AssistantPage.HOME -> openTab(Dest.HOME.route)
+            AssistantPage.TIMETABLE -> openTab(Dest.TIMETABLE.route)
+            AssistantPage.AGENDA_CALENDAR -> {
+                container.agendaSectionRequestStore.request(AgendaSection.CALENDAR)
+                openTab(Dest.AGENDA.route)
+            }
+            AssistantPage.AGENDA_TODO -> {
+                container.agendaSectionRequestStore.request(AgendaSection.TODO)
+                openTab(Dest.AGENDA.route)
+            }
+            AssistantPage.AGENDA_INBOX -> {
+                container.agendaSectionRequestStore.request(AgendaSection.INBOX)
+                openTab(Dest.AGENDA.route)
+            }
+            AssistantPage.YUN -> openTab(Dest.YUN.route)
+            AssistantPage.ASSISTANT -> openTab(Dest.ASSISTANT.route)
+            AssistantPage.SETTINGS -> openTab(Dest.SETTINGS.route)
+            AssistantPage.BILLS -> navController.navigate("bills")
+            AssistantPage.COUNTDOWN -> navController.navigate("countdown")
+            AssistantPage.PORTAL_SYNC -> navController.navigate("portal-sync")
+            AssistantPage.PORTAL_EXAM_SYNC -> navController.navigate("portal-exam-sync")
         }
     }
 
@@ -292,6 +318,7 @@ fun HFUTPlusApp() {
                     AssistantScreen(
                         container = container,
                         onOpenAssistantSettings = { openTab(Dest.SETTINGS.route) },
+                        onOpenPage = ::openAssistantPage,
                     )
                 }
                 composable(Dest.SETTINGS.route) {

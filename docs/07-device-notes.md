@@ -9,7 +9,7 @@
 - 连接方式：USB 调试，`adb devices` 可见
 - 当前安装包：`com.hfutplus.companion` / 0.20.0（2027-01-02 从 0.14.0 覆盖升级）
 
-- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证，之后在 v0.18.1 / v0.19.0 / v0.20.0 / v0.21.0 上继续验收；2026-12-31 曾升级到 v0.16.0（versionCode 20）。
+- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证，之后在 v0.18.1 / v0.19.0 / v0.20.0 / v0.21.0 / v0.22.0 上继续验收；2026-12-31 曾升级到 v0.16.0（versionCode 20）。
 
 ## 已验证
 
@@ -137,6 +137,16 @@
   - 自动验证：`testDebugUnitTest` 84 项、`lintDebug`、`assembleDebug` 通过；真机运行后 `logcat -b crash -d` 无输出。
   - V2564A 本轮未出现在 `adb devices` 中，仍停留在 v0.20.0（前一次已完成数据迁移），未升级到 v0.21.0；重连后可用同一个 v0.21.0 APK 覆盖安装，Room 与 SharedPreferences 均无 schema/键变化。
   - v0.21.0 发布：GitHub Release `v0.21.0` 已创建，`app-debug.apk`（26,452,468 字节，digest `sha256:1b80fb6022dbc33387f5d6d1100fec63ec8659285541f39908f62e4f35e3946a`）、`SHA256.txt`、`RELEASE.md` 已上传；`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.21.0`。
+- v0.22.0 验证（2027-01-02，V2154A / Android 14）：从 v0.21.0（versionCode 26）覆盖安装到 v0.22.0（versionCode 27），未卸载、未清数据。
+  - 包信息：`firstInstallTime=2026-12-28 00:42:57` 未变；`versionName=0.22.0`、`versionCode=27`；签名证书 SHA-256 仍为 `048638f5f2c0120b312e4df611cc4ba7b1989d128232f014ccf190b424837d64`。
+  - 安装包核对：构建的 `app-debug.apk` 为 26,641,594 字节，SHA-256 `aaaf9e39605bd1c6dd64740c7b3ec9dce3a09e794a14797f16c1de335e418bff`；手机已安装 `base.apk` 哈希与构建 APK 相同。
+  - 数据：Room `user_version=3`，`courses=16`、`sessions=30`、`todos=6`（5 未完成 / 1 已完成）；`countdowns.xml` 仍有 5 条 `PORTAL_EXAM` 考试，没有手动倒数日。
+  - 本机未配置 AI Key，进入管家顶部显示“未配置模型 Key”。点欢迎页“我要跑步”：本地回复“好的，正在打开跑步。”并切到跑步 Tab，返回管家后对话历史仍在；未点击任何跑步/自动执行按钮。
+  - 现在页点“加个待办：明天交概率论作业”：弹出确认框，显示“添加待办：交概率论作业（截止 2027-01-03）· 优先级 中”；确认后出现“已添加到待办：交概率论作业”。验证后通过待办页删除，最终恢复 6 条待办（5 未完成 / 1 已完成）。
+  - 图片链路：用 Pillow 生成一张带文字图，`adb push` 到 `/sdcard/Pictures/hfut-vision-test.png` 并经媒体扫描后，Photo Picker 可见并选中；App 显示缩略图/“图片已附加 当前未启用云端模型，图片无法识别”，点发送后图片进入用户消息气泡，并返回“图片没有发送，也无法识别”的本地回退说明。验证后已删除手机图片文件和 MediaStore 记录。
+  - 顶部问号能力说明弹层正常，包含直接命令、图片、写操作、明确不做的边界；输入栏、图片按钮和后加图片预览在 360dp 宽屏幕正常显示。
+  - 未进行的验证：本机无模型 Key，未实际调用视觉模型，也未在真机走模型 actions；没有连接 V2564A（仍为 v0.20.0）。多模态请求体由 `AssistantRequestFactoryTest` 覆盖，动作解析由 `AssistantReplyParserTest` 覆盖，离线命令由 `LocalAssistantCommandTest` 覆盖。
+  - 自动验证：`testDebugUnitTest` 96 项、`lintDebug`、`assembleDebug` 通过；真机运行后 `logcat -b crash -d` 无输出。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
 

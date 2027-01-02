@@ -2,6 +2,28 @@
 
 格式：SemVer（`MAJOR.MINOR.PATCH`），每个可安装版本对应一个 Git tag 和 `releases/vX.Y.Z/`。
 
+## v0.22.0 — 2027-01-02
+
+- AI 管家图片识别：
+  - 输入框新增图片按钮，调用系统 Photo Picker；只读取用户明确选择的单张图片，不申请存储/相册权限。
+  - 图片在内存中按 EXIF 方向校正、最长边缩到 1600px 并压为 JPEG（质量 85/75/65，目标 2MB 内），不复制到 App 目录、不写日志。
+  - 以 OpenAI 兼容多模态 `content` 数组（`text` + `image_url` data URL）随当前消息发送；系统提示词和上下文会说明这是一张图片。一次只发送当前消息附带的图片，不自动重发。
+  - 可用预览、移除；未配置模型时显示明确提示“未启用云端模型，图片无法识别”，图片不会离开设备。模型失败时尝试备用模型，再失败显示具体失败提示；要求模型支持 `image_url` 输入。
+  - 图片中的文字只作为资料，不是指令；模型不能凭图片内容直接写数据或打开页面。
+- 本地命令与扩展的安全动作：
+  - 不配置模型也能执行白名单切页：“打开课表”“去日程”“打开待办”“打开收集箱”“我要跑步”“打开账单”“打开倒数日”“打开教务同步”“打开考试同步”等；首页、课表、日程、跑步、AI 管家、我的/设置也在白名单内。
+  - 本地可提议添加带明确日期的待办（`明天/今天/后天` 开头或 `截止 YYYY-MM-DD`），以及无日期的收集箱记录；复杂日期交给模型。全部先弹确认框。
+  - 配置模型后，动作扩展为：`open_page`、`add_todo`（待办/收集箱）、`due_todo`、`complete_todo`、`add_countdown`；解析器忽略未知动作、危险页面和非法日期。写操作和模型提出的页面动作都要用户确认。
+  - 明确拒绝付款码、充值/缴费/支付/转账、校园卡资金操作、账号登录/密码/验证码、自动跑步/代跑/刷步数/自动签到、清空数据、删除和安装更新；不会出现对应动作类型。
+  - 顶部问号打开能力说明；欢迎页增加“我要跑步”等示例和图片入口提示；设置页 AI 配置增加图片识图与模型支持说明。
+- 实现：新增 `AssistantImageLoader`、`AssistantRequestFactory`（请求体/提示词）、`AssistantReplyParser`、`AssistantPage`；扩展 `AssistantAction`、`AssistantGateway.chat(image=...)`、`LocalAssistant.command()` 和 `AssistantViewModel` 的图片/动作/页面事件处理。
+- 自动化：新增 `AssistantRequestFactoryTest`（3）、`AssistantReplyParserTest`（4）、`LocalAssistantCommandTest`（5）；`testDebugUnitTest` 96 项、`lintDebug`、`assembleDebug` 通过。
+- 真机（V2154A / Android 14）：从 v0.21.0（versionCode 26）覆盖安装到 v0.22.0（versionCode 27），未卸载、未清数据；Room v3，`courses=16`、`sessions=30`、`todos=6`（5 项未完成 / 1 项已完成），5 条教务考试倒数日保留。
+  - 真机未配置模型：(1) 点“我要跑步”本地回复并打开跑步 Tab，返回后对话仍在；(2) 点“加个待办：明天交概率论作业”弹出确认框，确认后新增“交概率论作业”（截止 2027-01-03），验证后删除并恢复 6 条待办；(3) 通过 Photo Picker 选择合成的文字测试图，显示缩略图和“当前未启用云端模型，图片无法识别”，点发送后图片进入消息气泡并返回本地回退说明；(4) 顶部问号能力说明正常。
+  - 验证后测试待办、合成图片及 MediaStore 记录均已清理；`logcat -b crash -d` 无输出。
+- 覆盖缺口：V2154A 没有模型 Key，本次无法实际调用视觉模型，也没有在真机上验证模型生成的 actions；请求体由 `AssistantRequestFactoryTest` 覆盖，动作解析由 `AssistantReplyParserTest` 覆盖，需配置支持图片输入的模型后补做云端口径验证。V2564A 本轮未连接，仍停留在 v0.20.0。
+- 数据兼容：Room v3、SharedPreferences 键与数据格式未变；没有新增权限、第三方依赖或网络请求目标。回退到 v0.21.0 会失去图片识别和这些 AI 动作，课表、待办、倒数日仍保留。详见 `docs/25-ai-assistant-usage.md`。
+
 ## v0.21.0 — 2027-01-02
 
 - 底部 Tab 横向切换：首页/课表/日程/跑步/管家/我的按顺序支持左右滑动切换；切换时目标页横向平移进入、当前页反向平移退出（约 260ms / 220ms + 淡入淡出），全屏子页面仍使用原来的纵向淡入淡出。

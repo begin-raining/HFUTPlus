@@ -55,6 +55,7 @@ sealed interface AssistantAction {
         val notes: String = "",
         val dueDate: LocalDate? = null,
         val priority: TodoPriority = TodoPriority.MEDIUM,
+        val bucket: TodoBucket = TodoBucket.TODO,
     ) : AssistantAction
 
     data class SetTodoDue(
@@ -67,7 +68,21 @@ sealed interface AssistantAction {
         val todoId: Long?,
         val title: String?,
     ) : AssistantAction
+
+    data class AddCountdown(
+        val title: String,
+        val date: LocalDate,
+    ) : AssistantAction
+
+    data class OpenPage(
+        val page: AssistantPage,
+    ) : AssistantAction
 }
+
+class AssistantImage(
+    val bytes: ByteArray,
+    val mimeType: String = "image/jpeg",
+)
 
 data class AssistantReply(
     val content: String,
@@ -77,7 +92,11 @@ data class AssistantReply(
 
 interface AssistantGateway {
     val isConfigured: Boolean
-    suspend fun chat(message: String, context: AssistantContext): Result<AssistantReply>
+    suspend fun chat(
+        message: String,
+        context: AssistantContext,
+        image: AssistantImage? = null,
+    ): Result<AssistantReply>
 }
 
 data class DshTask(
