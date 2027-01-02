@@ -7,9 +7,9 @@
 - 分辨率：1440 × 3168
 - 密度：640 dpi（约 360dp 宽）
 - 连接方式：USB 调试，`adb devices` 可见
-- 当前安装包：`com.hfutplus.companion` / 0.14.0
+- 当前安装包：`com.hfutplus.companion` / 0.20.0（2027-01-02 从 0.14.0 覆盖升级）
 
-- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证；2026-12-31 已升级到 v0.16.0（versionCode 20）。
+- 第二台验收机：vivo V2154A，Android 14（SDK 34），1080 × 2400，480 dpi；USB 调试。v0.11.0 用这台手机完成重连后的真机验收，v0.11.1 继续在其上安装验证，之后在 v0.18.1 / v0.19.0 / v0.20.0 上继续验收；2026-12-31 曾升级到 v0.16.0（versionCode 20）。
 
 ## 已验证
 
@@ -116,6 +116,14 @@
   - 自动验证：`testDebugUnitTest` 70 项、`lintDebug`、`assembleDebug` 通过。
   - 安装包核对：从手机拉取已安装的 `base.apk`，SHA-256 为 `c8c8623f20652a120d1ef7cbc64d367fbb258090f2029f1b1e86ea4eb114e7ab`（26,705,873 字节），与本版构建/发布 APK 一致（`versionCode=25`、`versionName=0.20.0`）。
   - v0.20.0 发布：GitHub Release `v0.20.0` 已创建，`app-debug.apk`、`SHA256.txt`、`RELEASE.md` 已上传；APK digest 为 `sha256:c8c8623f20652a120d1ef7cbc64d367fbb258090f2029f1b1e86ea4eb114e7ab`，`draft=false`、`prerelease=false`，为 latest release。地址：`https://github.com/begin-raining/HFUTPlus/releases/tag/v0.20.0`。
+- V2564A 数据迁移（2027-01-02）：从 v0.14.0（versionCode 18，Room v2）覆盖安装到 v0.20.0（versionCode 25），使用 `adb install --no-streaming -r -t --user 0`，未卸载、未清数据；升级前已把 `databases / shared_prefs / files / no_backup` 打包备份到本机 `captures/v2564a-pre-v0200-backup-20270102.tar.gz`。
+  - 包信息：`firstInstallTime=2026-12-06 22:43:43` 保持不变，`lastUpdateTime` 更新为 2027-01-02 18:58；签名证书 SHA-256 与发布 APK 相同；手机已安装 APK 与 v0.20.0 Release 的 SHA-256 一致（`c8c8623f20652a120d1ef7cbc64d367fbb258090f2029f1b1e86ea4eb114e7ab`）。
+  - Room 升级：`hfutplus.db` 从 user_version 2 升到 3；`courses=16`、`sessions=30`、`todos=29`（21 已完成）、`bills=0`，迁移后 `todos.bucket` 全部为 `TODO`；旧数据库的待办备注、优先级、截止日期在界面中正常显示。
+  - 加密资料与设置：`files/datastore/settings.preferences_pb` 与升级前字节一致；`assistant_secure.xml`、`campus_card_secure.xml`、`study_notice_seen.xml`、`yun_accounts_secure.xml`、`countdowns.xml` 也与升级前字节一致。升级后界面仍显示深色/晴空、学期 20 周、校园卡已连接（51.78 元）、电费/浴室/洗衣机读数、AI 管家已连接且 DeepSeek/MiMo Key 均已保存、通知已允许、学习通通知读取已授权。
+  - 云运动仍为 0 个账号（升级前已是 0 个，相关密文文件保留不变）；没有教务会话（旧版未登录过统一身份认证），升级后显示未登录是预期状态。
+  - 首次启动自然出现 v0.17.0 的新手引导；为核对主页/设置/课表/待办，本次点了“跳过”，所以 `onboarding.xml` 会记录引导完成；之后可在“我的”里重看。
+  - 观察：该机使用深色主题，引导页大标题文字接近黑色、对比度偏低；不影响数据，本次未改代码，留待后续版本处理。
+  - 没有把 V2154A 的测试数据或加密会话复制到 V2564A，也没有使用“清空本地数据”。升级过程 `logcat` crash buffer 为空。
 - 主题色预览图：`docs/images/theme-light.png`、`docs/images/theme-dark.png`。
 - 双 Key 在 `assistant_secure.xml` 中为密文；源码/Git 无明文 Key。
 - 慧新易校包名：`com.synjones.mobilegroup.ECampus`；账单/统计界面已看，账单接口还未接。
