@@ -33,6 +33,7 @@ enum class SettingsSection {
 enum class SettingsFocus(val section: SettingsSection) {
     SEMESTER(SettingsSection.SEMESTER),
     CAMPUS_CARD(SettingsSection.CAMPUS_CARD),
+    UTILITY(SettingsSection.UTILITY),
     NOTIFICATIONS(SettingsSection.NOTIFICATIONS),
     ASSISTANT(SettingsSection.ASSISTANT),
 }

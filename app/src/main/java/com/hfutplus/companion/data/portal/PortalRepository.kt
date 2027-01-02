@@ -97,6 +97,35 @@ class PortalRepository(context: Context) {
         }
     }
 
+    /** 成绩单学期列表；只读取本人教务系统，不缓存成绩内容。 */
+    suspend fun fetchGradeSemesters(): PortalGradeSemesterList = withContext(Dispatchers.IO) {
+        try {
+            casClient.ensureEamsSession()
+            sessionStore.saveCookies(cookieJar.snapshot())
+            val list = eamsClient.fetchGradeSemesters()
+            sessionStore.saveCookies(cookieJar.snapshot())
+            list
+        } catch (error: PortalSessionExpiredException) {
+            invalidateSession()
+            throw error
+        }
+    }
+
+    /** 某学期成绩表；只读，不保存成绩明细。 */
+    suspend fun fetchGradeSheet(dataId: String, semesterId: String): PortalGradeSheet =
+        withContext(Dispatchers.IO) {
+            try {
+                casClient.ensureEamsSession()
+                sessionStore.saveCookies(cookieJar.snapshot())
+                val sheet = eamsClient.fetchGradeSheet(dataId, semesterId)
+                sessionStore.saveCookies(cookieJar.snapshot())
+                sheet
+            } catch (error: PortalSessionExpiredException) {
+                invalidateSession()
+                throw error
+            }
+        }
+
     /** 导入成功后由 ViewModel 调用，记录“上次同步”摘要。 */
     fun markSynced(semesterName: String, courseCount: Int) {
         val now = System.currentTimeMillis()

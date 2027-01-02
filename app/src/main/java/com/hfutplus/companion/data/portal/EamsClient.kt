@@ -79,11 +79,50 @@ class EamsClient(
         return EamsExamParser.parse(page)
     }
 
+    /**
+     * 成绩单学期列表。页面会 302 到 `/for-std/grade/sheet/semester-index/{dataId}`，
+     * dataId 用来拼后面的成绩表地址。只读，不提交成绩。
+     */
+    fun fetchGradeSemesters(): PortalGradeSemesterList {
+        val url = "${PortalCasClient.EAMS_BASE}/for-std/grade/sheet".toHttpUrl()
+        val page = getPage(
+            url = url,
+            referer = "${PortalCasClient.EAMS_BASE}/home",
+            failureLabel = "成绩学期读取失败",
+        )
+        return PortalGradeParser.parseSemesterList(page.body, page.url.toString())
+    }
+
+    /** 某学期成绩表；成绩构成等原始文本只在本次页面使用，不落盘。 */
+    fun fetchGradeSheet(dataId: String, semesterId: String): PortalGradeSheet {
+        val url = "${PortalCasClient.EAMS_BASE}/for-std/grade/sheet/info/$dataId".toHttpUrl()
+            .newBuilder()
+            .addQueryParameter("semester", semesterId)
+            .build()
+        val page = get(
+            url = url,
+            referer = "${PortalCasClient.EAMS_BASE}/for-std/grade/sheet",
+            failureLabel = "成绩单读取失败",
+        )
+        return PortalGradeParser.parseSheet(page)
+    }
+
+    private data class EamsPage(
+        val url: HttpUrl,
+        val body: String,
+    )
+
     private fun get(
         url: HttpUrl,
         referer: String?,
         failureLabel: String = "教务页面读取失败",
-    ): String {
+    ): String = getPage(url, referer, failureLabel).body
+
+    private fun getPage(
+        url: HttpUrl,
+        referer: String?,
+        failureLabel: String,
+    ): EamsPage {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
@@ -96,7 +135,7 @@ class EamsClient(
             if (response.code !in 200..299) {
                 throw PortalNetworkException("$failureLabel（HTTP ${response.code}）")
             }
-            body
+            EamsPage(url = response.request.url, body = body)
         }
     }
 

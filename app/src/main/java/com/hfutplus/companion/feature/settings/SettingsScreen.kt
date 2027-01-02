@@ -136,6 +136,7 @@ fun SettingsScreen(
     onOpenPaymentCode: () -> Unit,
     onOpenPortalSync: () -> Unit,
     onOpenPortalExamSync: () -> Unit,
+    onOpenGrades: () -> Unit,
     onOpenStudy: () -> Unit,
     onOpenOnboarding: () -> Unit,
     onOpenSetupGuide: () -> Unit,
@@ -352,11 +353,20 @@ fun SettingsScreen(
                             SettingRow("最近学期", name)
                         }
                         Text(
-                            text = "读取本人教务系统课表和考试安排，先预览差异再写入。课表替换本地课表，考试只更新“教务考试”倒数日；密码不保存。",
+                            text = "读取本人教务系统课表和考试安排，先预览差异再写入。课表替换本地课表，考试只更新“教务考试”倒数日；成绩单为只读，不保存成绩；密码不保存。",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
                         )
+                        TextButton(onClick = onOpenGrades) {
+                            Icon(
+                                Icons.Rounded.School,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("查看成绩单")
+                        }
                     }
                 }
                 SettingsSection.LEARNING -> item {

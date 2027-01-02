@@ -42,4 +42,11 @@ SOFTWARE.
 
 - Reference directory provided by the user: `_ref/HFUTBox_files` (HFUTBox v3.6.2, no LICENSE file in the reference copy).
 - HFUTBox's README says its rain-classroom module was migrated from the MIT project 工小湖 (<https://github.com/StalinDev54/gongxiaohu>).
-- HFUTPlus uses these references only for protocol facts, security-boundary analysis and UI/behavior inspiration. No JS, CSS, HTML, images, fonts, models or other resources from HFUTBox/工小湖 are bundled or copied. The rain-classroom automated check-in path is intentionally not implemented; see `docs/27-yuketang-checkin-principle.md`.
+- HFUTPlus uses these references only for protocol facts, security-boundary analysis and UI/behavior inspiration (including v0.24.0 home grouping and grade-sheet statistics fact-checking). No JS, CSS, HTML, images, fonts, models or other resources from HFUTBox/工小湖 are bundled or copied. The rain-classroom automated check-in path is intentionally not implemented; see `docs/27-yuketang-checkin-principle.md`.
+- v0.24.0's home and grade sheet are independent Compose/Kotlin implementations; see `docs/30-hfutbox-style-home.md` and `docs/28-grades.md`.
+
+## Cloud-run reference directory (user-provided, no license file)
+
+- Reference directory provided by the user: `D:\黄俊皓`, consulted only to understand the multi-route/automated cloud-run behavior and its risks.
+- No script, route task file, map data, cryptographic material, or other asset from that directory is bundled, copied, or imported into HFUTPlus.
+- HFUTPlus deliberately does not implement automated running, fake trajectories, route replay execution, or AI-triggered running; see `docs/29-yun-run-multi-route-boundary.md`.

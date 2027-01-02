@@ -106,6 +106,8 @@ data class AppSettings(
     val assistantSendBalance: Boolean = true,
     val assistantSendWeather: Boolean = true,
     val studyNotifyEnabled: Boolean = false,
+    /** 首页余额是否打码；只影响显示，不改变已保存的数据。 */
+    val hideBalances: Boolean = false,
 )
 
 data class PeriodTime(

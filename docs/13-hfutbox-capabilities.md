@@ -66,12 +66,20 @@
   - 不内置 GitHub token，不静默安装、不绕过系统确认。
 - 详细流程与限制见 `docs/15-in-app-updates.md`。
 
+### 8. 首页分组与成绩单（v0.24.0）
+
+- 首页按“常用 / 教务 / 校园 / 教学”聚合，顶部 Hero 加入实时课程胶囊、校园卡隐藏/刷新和电费/水控/洗衣机余额条，常用服务用带动态徽标的 bento 卡片；独立 Compose 实现见 [30-hfutbox-style-home.md](30-hfutbox-style-home.md)。
+- 成绩单复用既有统一身份认证会话，直接只读 EAMS5 学期/成绩表；页面不保存成绩、不提供 GPA 模拟或评教修改，见 [28-grades.md](28-grades.md)。
+- 首页入口是用户主动导航；AI 只能打开成绩单/教务同步等白名单页面，不读取成绩给模型。
+
 ## 未采用
 
-- WebVPN/验证码 OCR、成绩、图书馆、雨课堂（课表与考试后来通过直接访问 EAMS 的只读实现接入，见 [22-jiaowu-sync.md](22-jiaowu-sync.md)、[23-exam-sync.md](23-exam-sync.md)，不是 WebVPN 路径）。
+- WebVPN/验证码 OCR、图书馆、雨课堂（课表与考试后来通过直接访问 EAMS 的只读实现接入，见 [22-jiaowu-sync.md](22-jiaowu-sync.md)、[23-exam-sync.md](23-exam-sync.md)；成绩单也在 v0.24.0 通过直接 EAMS 只读接入，不是 WebVPN 路径）。
 - 洗衣机完整下单/控制协议。
+- 云运动多路线/自动执行（参考目录的路线文件与脚本未导入，边界见 [29-yun-run-multi-route-boundary.md](29-yun-run-multi-route-boundary.md)）。
 - 任何来源不明的 APK 内嵌/自动代跑逻辑。
-- 未复制 HFUTBox 的 UI/CSS/JS 源码。
+- 首页服务/卡片的用户自定义排序、专注计时、用电历史趋势等其余 HFUTBox 能力（见 `docs/30` 第 7 节）。
+- 未复制 HFUTBox 的 UI/CSS/JS 源码或未授权资源。
 
 ## 验证记录
 

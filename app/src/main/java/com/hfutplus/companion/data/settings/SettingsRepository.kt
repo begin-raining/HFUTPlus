@@ -57,6 +57,7 @@ class SettingsRepository(private val context: Context) {
         val assistantSendBalance = booleanPreferencesKey("assistant_send_balance")
         val assistantSendWeather = booleanPreferencesKey("assistant_send_weather")
         val studyNotifyEnabled = booleanPreferencesKey("study_notify_enabled")
+        val hideBalances = booleanPreferencesKey("hide_balances")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -124,6 +125,7 @@ class SettingsRepository(private val context: Context) {
                 ?: defaults.assistantSendWeather,
             studyNotifyEnabled = preferences[Keys.studyNotifyEnabled]
                 ?: defaults.studyNotifyEnabled,
+            hideBalances = preferences[Keys.hideBalances] ?: defaults.hideBalances,
         )
     }
 
@@ -239,6 +241,11 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.studyNotifyEnabled] = enabled }
     }
 
+    /** 首页余额遮罩；只保存显示偏好，不改余额和账单。 */
+    suspend fun setHideBalances(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.hideBalances] = enabled }
+    }
+
     suspend fun setAssistantPrivacy(
         courses: Boolean,
         todos: Boolean,
@@ -289,6 +296,7 @@ class SettingsRepository(private val context: Context) {
             assistantSendBalance = true,
             assistantSendWeather = true,
             studyNotifyEnabled = false,
+            hideBalances = false,
         )
     }
 }

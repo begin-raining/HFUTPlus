@@ -16,8 +16,8 @@ android {
         applicationId = "com.hfutplus.companion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "0.23.0"
+        versionCode = 29
+        versionName = "0.24.0"
 
         // 应用内更新读取这个公开仓库的 GitHub Releases。换成“公开更新仓库”时只改这里。
         buildConfigField("String", "UPDATE_REPO", "\"begin-raining/HFUTPlus\"")

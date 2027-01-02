@@ -16,21 +16,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +86,7 @@ import com.hfutplus.companion.core.util.TimeUtils
 import com.hfutplus.companion.data.countdown.CountdownItem
 import com.hfutplus.companion.data.settings.SettingsRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -78,20 +94,16 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
- * 首页：把“今天最重要的事”放在第一屏——校园卡、生活缴费、今日课程、待办与倒数日。
- * 所有数据都来自现有 Repository/Store，不新增持久化，也不重复拉取网络。
+ * 首页：HFUTBox 式仪表盘。
+ *
+ * 顶部是实时课程状态、校园卡和余额一览；下面按“常用 / 教务 / 校园 / 教学”
+ * 分组展示现有功能入口，再保留今日课程、待办和倒数日卡片。所有数据都来自
+ * 现有 Repository/Store；除“刷新余额”外不在这里发起网络请求。
  */
 @Composable
 fun HomeScreen(
     container: AppContainer,
-    onOpenTimetable: () -> Unit,
-    onOpenAgenda: () -> Unit,
-    onOpenTodos: () -> Unit,
-    onOpenAssistant: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenBills: () -> Unit,
-    onOpenCountdown: () -> Unit,
-    onOpenPaymentCode: () -> Unit,
+    onNavigate: (HomeDestination) -> Unit,
 ) {
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = SettingsRepository.defaultSettings(),
@@ -106,6 +118,7 @@ fun HomeScreen(
     val campusState by container.campusCardRepository.state.collectAsStateWithLifecycle()
     val utilities by container.campusCardRepository.utilityState.collectAsStateWithLifecycle()
     val countdowns by container.countdownStore.items.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -129,13 +142,30 @@ fun HomeScreen(
                 .thenByDescending { it.priority.weight },
         )
     }
+    val overdueTodoCount = remember(openTodos, today) {
+        openTodos.count { it.dueDate?.let { due -> due < today } == true }
+    }
     val nearestCountdown = remember(countdowns, today) {
         countdowns
             .mapNotNull { item -> TimeUtils.parseIsoOrNull(item.date)?.let { item to it } }
             .filter { (_, date) -> date >= today }
             .minByOrNull { (_, date) -> date }
     }
+    val liveStatus = remember(todaySessions, now) {
+        homeClassStatus(todaySessions, now.toLocalTime())
+    }
     val hasUtilityData = listOf(utilities.electricity, utilities.water, utilities.washer).any { it != null }
+    val hideBalances = settings.hideBalances
+    val commonServices = commonServices(
+        currentWeek = currentWeek,
+        todayClassCount = todaySessions.size,
+        openTodoCount = openTodos.size,
+        overdueTodoCount = overdueTodoCount,
+        campusConnected = campusState.isConfigured,
+        campusBalance = settings.campusCardBalance,
+        campusThreshold = settings.campusCardThreshold,
+        hideBalances = hideBalances,
+    )
 
     LazyColumn(
         modifier = Modifier
@@ -156,48 +186,54 @@ fun HomeScreen(
                     settings.semesterName
                 },
                 weather = weather,
+                liveStatus = liveStatus,
                 campusBalance = settings.campusCardBalance,
                 campusConfigured = campusState.isConfigured,
-                nextClassLabel = nextClassLabel(todaySessions, now.toLocalTime()),
-                onOpenTimetable = onOpenTimetable,
-                onOpenSettings = onOpenSettings,
+                campusSyncing = campusState.isSyncing,
+                hideBalances = hideBalances,
+                balanceError = campusState.error,
+                onOpenTimetable = { onNavigate(HomeDestination.TIMETABLE) },
+                onOpenCampusCard = { onNavigate(HomeDestination.CAMPUS_CARD_SETTINGS) },
+                onToggleHideBalances = {
+                    scope.launch {
+                        container.settingsRepository.setHideBalances(!hideBalances)
+                    }
+                },
+                onRefreshBalances = {
+                    if (!campusState.isSyncing) {
+                        scope.launch { container.campusCardRepository.refresh() }
+                    }
+                },
             )
         }
-        if (hasUtilityData) {
-            item(key = "utilities") {
-                UtilityPreviewCard(
+        if (campusState.isConfigured || hasUtilityData) {
+            item(key = "balance-strip") {
+                UtilityBalanceStrip(
                     utilities = utilities,
-                    onOpenSettings = onOpenSettings,
+                    hidden = hideBalances,
+                    onClick = { onNavigate(HomeDestination.UTILITY_SETTINGS) },
                 )
             }
-        } else if (!campusState.isConfigured) {
-            item(key = "connect") {
-                ConnectCampusCard(onOpenSettings = onOpenSettings)
-            }
         }
-        item(key = "services") {
-            QuickServicesCard(
-                onOpenTimetable = onOpenTimetable,
-                onOpenAgenda = onOpenAgenda,
-                onOpenTodos = onOpenTodos,
-                onOpenAssistant = onOpenAssistant,
-                onOpenSettings = onOpenSettings,
-                onOpenBills = onOpenBills,
-                onOpenCountdown = onOpenCountdown,
-                onOpenPaymentCode = onOpenPaymentCode,
+        item(key = "common") {
+            HomeServiceSection(
+                title = "常用",
+                services = commonServices,
+                bento = true,
+                onNavigate = onNavigate,
             )
         }
         item(key = "sessions") {
             TodayScheduleCard(
                 sessions = todaySessions,
-                onOpenTimetable = onOpenTimetable,
+                onOpenTimetable = { onNavigate(HomeDestination.TIMETABLE) },
             )
         }
         item(key = "todos") {
             TodoPreviewCard(
                 todos = openTodos,
                 today = today,
-                onOpenTodos = onOpenTodos,
+                onOpenTodos = { onNavigate(HomeDestination.AGENDA_TODO) },
             )
         }
         nearestCountdown?.let { (item, date) ->
@@ -206,12 +242,209 @@ fun HomeScreen(
                     item = item,
                     date = date,
                     today = today,
-                    onOpenCountdown = onOpenCountdown,
+                    onOpenCountdown = { onNavigate(HomeDestination.COUNTDOWN) },
                 )
             }
         }
+        item(key = "academic") {
+            HomeServiceSection(
+                title = "教务",
+                services = academicServices(),
+                bento = false,
+                onNavigate = onNavigate,
+            )
+        }
+        item(key = "campus") {
+            HomeServiceSection(
+                title = "校园",
+                services = campusServices(),
+                bento = false,
+                onNavigate = onNavigate,
+            )
+        }
+        item(key = "learning") {
+            HomeServiceSection(
+                title = "教学",
+                services = learningServices(),
+                bento = false,
+                onNavigate = onNavigate,
+            )
+        }
     }
 }
+
+private data class HomeService(
+    val label: String,
+    val icon: ImageVector,
+    val tint: Color,
+    val destination: HomeDestination,
+    val subtitle: String = "",
+    val badge: String? = null,
+    val badgeWarn: Boolean = false,
+)
+
+private fun commonServices(
+    currentWeek: Int?,
+    todayClassCount: Int,
+    openTodoCount: Int,
+    overdueTodoCount: Int,
+    campusConnected: Boolean,
+    campusBalance: Double?,
+    campusThreshold: Double,
+    hideBalances: Boolean,
+): List<HomeService> {
+    val cardBadge: String? = when {
+        campusBalance != null && hideBalances -> "••••"
+        campusBalance != null -> String.format(Locale.CHINA, "¥%.2f", campusBalance)
+        campusConnected -> "—"
+        else -> "未连接"
+    }
+    val cardLow = !hideBalances && campusBalance != null && campusBalance < campusThreshold
+    return listOf(
+        HomeService(
+            label = "课表",
+            icon = Icons.Rounded.CalendarMonth,
+            tint = Blue,
+            destination = HomeDestination.TIMETABLE,
+            subtitle = "今天 $todayClassCount 节课",
+            badge = currentWeek?.let { "第 $it 周" },
+        ),
+        HomeService(
+            label = "日程",
+            icon = Icons.Rounded.ViewAgenda,
+            tint = Color(0xFF0E9F8A),
+            destination = HomeDestination.AGENDA_CALENDAR,
+            subtitle = "课程 · 考试",
+        ),
+        HomeService(
+            label = "待办",
+            icon = Icons.Rounded.Checklist,
+            tint = Orange,
+            destination = HomeDestination.AGENDA_TODO,
+            subtitle = if (overdueTodoCount > 0) "$overdueTodoCount 项逾期" else "未完成",
+            badge = "$openTodoCount 项",
+            badgeWarn = overdueTodoCount > 0,
+        ),
+        HomeService(
+            label = "成绩单",
+            icon = Icons.Rounded.School,
+            tint = Purple,
+            destination = HomeDestination.GRADES,
+            subtitle = "均分 · 绩点",
+        ),
+        HomeService(
+            label = "教学平台",
+            icon = Icons.Rounded.MenuBook,
+            tint = Color(0xFF2F6FDE),
+            destination = HomeDestination.STUDY_WORKS,
+            subtitle = "学习通只读",
+        ),
+        HomeService(
+            label = "雨课堂",
+            icon = Icons.Rounded.PlayArrow,
+            tint = Pink,
+            destination = HomeDestination.STUDY_YUKETANG,
+            subtitle = "课表提醒",
+        ),
+        HomeService(
+            label = "AI 管家",
+            icon = Icons.Rounded.AutoAwesome,
+            tint = Purple,
+            destination = HomeDestination.ASSISTANT,
+            subtitle = "识图 · 本地命令",
+        ),
+        HomeService(
+            label = "校园卡",
+            icon = Icons.Rounded.AccountBalanceWallet,
+            tint = Green,
+            destination = HomeDestination.CAMPUS_CARD_SETTINGS,
+            subtitle = "余额 · 充值",
+            badge = cardBadge,
+            badgeWarn = cardLow,
+        ),
+    )
+}
+
+private fun academicServices(): List<HomeService> = listOf(
+    HomeService(
+        label = "成绩单",
+        icon = Icons.Rounded.School,
+        tint = Purple,
+        destination = HomeDestination.GRADES,
+    ),
+    HomeService(
+        label = "考试",
+        icon = Icons.Rounded.Event,
+        tint = Orange,
+        destination = HomeDestination.COUNTDOWN,
+    ),
+    HomeService(
+        label = "教务同步",
+        icon = Icons.Rounded.CloudSync,
+        tint = Blue,
+        destination = HomeDestination.PORTAL_SYNC,
+    ),
+    HomeService(
+        label = "考试同步",
+        icon = Icons.Rounded.EventNote,
+        tint = Purple,
+        destination = HomeDestination.PORTAL_EXAM_SYNC,
+    ),
+)
+
+private fun campusServices(): List<HomeService> = listOf(
+    HomeService(
+        label = "校园卡",
+        icon = Icons.Rounded.AccountBalanceWallet,
+        tint = Green,
+        destination = HomeDestination.CAMPUS_CARD_SETTINGS,
+    ),
+    HomeService(
+        label = "生活缴费",
+        icon = Icons.Rounded.Bolt,
+        tint = Orange,
+        destination = HomeDestination.UTILITY_SETTINGS,
+    ),
+    HomeService(
+        label = "账单",
+        icon = Icons.Rounded.ReceiptLong,
+        tint = Color(0xFF3F6FD8),
+        destination = HomeDestination.BILLS,
+    ),
+    HomeService(
+        label = "付款码",
+        icon = Icons.Rounded.QrCode2,
+        tint = Color(0xFF3E8E9C),
+        destination = HomeDestination.PAYMENT_CODE,
+    ),
+)
+
+private fun learningServices(): List<HomeService> = listOf(
+    HomeService(
+        label = "作业",
+        icon = Icons.Rounded.Description,
+        tint = Color(0xFF2F6FDE),
+        destination = HomeDestination.STUDY_WORKS,
+    ),
+    HomeService(
+        label = "通知",
+        icon = Icons.Rounded.NotificationsNone,
+        tint = Orange,
+        destination = HomeDestination.STUDY_NOTICES,
+    ),
+    HomeService(
+        label = "课件",
+        icon = Icons.Rounded.MenuBook,
+        tint = Color(0xFF0E9F8A),
+        destination = HomeDestination.STUDY_COURSEWARE,
+    ),
+    HomeService(
+        label = "雨课堂",
+        icon = Icons.Rounded.PlayArrow,
+        tint = Pink,
+        destination = HomeDestination.STUDY_YUKETANG,
+    ),
+)
 
 @Composable
 private fun HomeHero(
@@ -219,11 +452,16 @@ private fun HomeHero(
     dateLabel: String,
     weekLabel: String,
     weather: WeatherSnapshot?,
+    liveStatus: HomeClassStatus,
     campusBalance: Double?,
     campusConfigured: Boolean,
-    nextClassLabel: String,
+    campusSyncing: Boolean,
+    hideBalances: Boolean,
+    balanceError: String?,
     onOpenTimetable: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenCampusCard: () -> Unit,
+    onToggleHideBalances: () -> Unit,
+    onRefreshBalances: () -> Unit,
 ) {
     val shape = RoundedCornerShape(26.dp)
     Column(
@@ -231,8 +469,50 @@ private fun HomeHero(
             .fillMaxWidth()
             .clip(shape)
             .background(accentBannerBrush())
-            .padding(20.dp),
+            .padding(18.dp),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.16f))
+                .clickable(onClick = onOpenTimetable)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (liveStatus.ongoing) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF8CFFB5)),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.7f)),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = liveStatus.label,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "打开课表",
+                tint = Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -256,98 +536,112 @@ private fun HomeHero(
             }
             weather?.let { WeatherChip(it) }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
         when {
-            campusBalance != null -> Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onOpenSettings)
-                    .padding(vertical = 2.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            campusBalance != null || campusConfigured -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenCampusCard)
+                            .padding(vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "校园卡余额",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.78f),
+                        )
+                        val amountText = when {
+                            campusBalance == null && campusSyncing -> "正在同步余额…"
+                            campusBalance == null -> "—"
+                            hideBalances -> "¥ ••••"
+                            else -> String.format(Locale.CHINA, "¥ %.2f", campusBalance)
+                        }
+                        Text(
+                            text = amountText,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    if (campusBalance != null || campusConfigured) {
+                        IconButton(
+                            onClick = onToggleHideBalances,
+                            colors = IconButtonDefaults.iconButtonColors(
+                                contentColor = Color.White.copy(alpha = 0.9f),
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = if (hideBalances) {
+                                    Icons.Rounded.VisibilityOff
+                                } else {
+                                    Icons.Rounded.Visibility
+                                },
+                                contentDescription = if (hideBalances) "显示余额" else "隐藏余额",
+                            )
+                        }
+                    }
+                    if (campusConfigured) {
+                        IconButton(
+                            onClick = onRefreshBalances,
+                            enabled = !campusSyncing,
+                            colors = IconButtonDefaults.iconButtonColors(
+                                contentColor = Color.White.copy(alpha = 0.9f),
+                                disabledContentColor = Color.White.copy(alpha = 0.45f),
+                            ),
+                        ) {
+                            if (campusSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color.White,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "刷新余额",
+                                )
+                            }
+                        }
+                    }
+                }
+                if (campusConfigured && balanceError != null && !campusSyncing) {
                     Text(
-                        text = "校园卡余额",
+                        text = balanceError,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.78f),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "打开校园卡设置",
-                        tint = Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.size(18.dp),
+                        color = Color.White.copy(alpha = 0.84f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = String.format(Locale.CHINA, "¥ %.2f", campusBalance),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                )
             }
-
-            campusConfigured -> Text(
-                text = "正在同步校园卡余额…",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.86f),
-            )
 
             else -> Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.16f))
-                    .clickable(onClick = onOpenSettings)
+                    .clickable(onClick = onOpenCampusCard)
                     .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "连接校园账号，同步校园卡与缴费余额",
+                    text = "连接校园账号，同步校园卡与生活缴费余额",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
+                    contentDescription = "打开校园卡设置",
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.16f))
-                .clickable(onClick = onOpenTimetable)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Schedule,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = nextClassLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(18.dp),
-            )
         }
     }
 }
@@ -373,6 +667,71 @@ private fun WeatherChip(weather: WeatherSnapshot) {
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
             maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun UtilityBalanceStrip(
+    utilities: CampusUtilityState,
+    hidden: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BalanceStripCell("电费", utilities.electricity, hidden, Modifier.weight(1f))
+            BalanceStripCell("水控", utilities.water, hidden, Modifier.weight(1f))
+            BalanceStripCell("洗衣机", utilities.washer, hidden, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun BalanceStripCell(
+    label: String,
+    reading: UtilityReading?,
+    hidden: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val text = when {
+        reading == null -> "—"
+        hidden -> "••••"
+        else -> readingValue(reading)
+    }
+    val valueColor = when {
+        reading == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        hidden -> MaterialTheme.colorScheme.onSurface
+        reading.isLow -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Column(
+        modifier = modifier.padding(horizontal = 8.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -421,49 +780,53 @@ private fun CompactTextButton(
     }
 }
 
-private data class HomeService(
-    val label: String,
-    val icon: ImageVector,
-    val tint: Color,
-    val onClick: () -> Unit,
-)
-
 @Composable
-private fun QuickServicesCard(
-    onOpenTimetable: () -> Unit,
-    onOpenAgenda: () -> Unit,
-    onOpenTodos: () -> Unit,
-    onOpenAssistant: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenBills: () -> Unit,
-    onOpenCountdown: () -> Unit,
-    onOpenPaymentCode: () -> Unit,
+private fun HomeServiceSection(
+    title: String,
+    services: List<HomeService>,
+    bento: Boolean,
+    onNavigate: (HomeDestination) -> Unit,
 ) {
-    val services = listOf(
-        HomeService("课表", Icons.Rounded.CalendarMonth, Blue, onOpenTimetable),
-        HomeService("日程", Icons.Rounded.ViewAgenda, Color(0xFF0E9F8A), onOpenAgenda),
-        HomeService("待办", Icons.Rounded.Checklist, Orange, onOpenTodos),
-        HomeService("AI管家", Icons.Rounded.AutoAwesome, Purple, onOpenAssistant),
-        HomeService("校园卡", Icons.Rounded.AccountBalanceWallet, Green, onOpenSettings),
-        HomeService("账单", Icons.Rounded.ReceiptLong, Color(0xFF3F6FD8), onOpenBills),
-        HomeService("倒数日", Icons.Rounded.Flag, Pink, onOpenCountdown),
-        HomeService("付款码", Icons.Rounded.QrCode2, Color(0xFF3E8E9C), onOpenPaymentCode),
-    )
-    HomeCard(title = "快捷服务") {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            services.chunked(4).forEach { rowServices ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    rowServices.forEach { service ->
-                        ServiceTile(
-                            service = service,
-                            modifier = Modifier.weight(1f),
-                        )
+    HomeCard(title = title) {
+        if (bento) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                services.chunked(2).forEach { rowServices ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowServices.forEach { service ->
+                            BentoServiceCard(
+                                service = service,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(88.dp),
+                                onClick = { onNavigate(service.destination) },
+                            )
+                        }
+                        if (rowServices.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
-                    repeat(4 - rowServices.size) {
-                        Spacer(Modifier.weight(1f))
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                services.chunked(4).forEach { rowServices ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        rowServices.forEach { service ->
+                            CompactServiceTile(
+                                service = service,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onNavigate(service.destination) },
+                            )
+                        }
+                        repeat(4 - rowServices.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -472,14 +835,83 @@ private fun QuickServicesCard(
 }
 
 @Composable
-private fun ServiceTile(
+private fun BentoServiceCard(
     service: HomeService,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        modifier = modifier
+            .clip(shape)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                service.badge?.let { badge ->
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (service.badgeWarn) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = service.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (service.subtitle.isNotBlank()) {
+                    Text(
+                        text = service.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(21.dp))
+                    .background(service.tint.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = service.icon,
+                    contentDescription = null,
+                    tint = service.tint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactServiceTile(
+    service: HomeService,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = service.onClick)
+            .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -504,103 +936,6 @@ private fun ServiceTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun ConnectCampusCard(onOpenSettings: () -> Unit) {
-    HomeCard(title = "校园账户") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "连接慧新易校",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = "绑定后自动同步校园卡与生活缴费余额。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            CompactTextButton(text = "去连接", onClick = onOpenSettings)
-        }
-    }
-}
-
-@Composable
-private fun UtilityPreviewCard(
-    utilities: CampusUtilityState,
-    onOpenSettings: () -> Unit,
-) {
-    HomeCard(
-        title = "生活缴费",
-        trailing = { CompactTextButton(text = "管理", onClick = onOpenSettings) },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            UtilityCell(
-                label = "电费",
-                reading = utilities.electricity,
-                modifier = Modifier.weight(1f),
-            )
-            UtilityCell(
-                label = "水控",
-                reading = utilities.water,
-                modifier = Modifier.weight(1f),
-            )
-            UtilityCell(
-                label = "洗衣机",
-                reading = utilities.washer,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun UtilityCell(
-    label: String,
-    reading: UtilityReading?,
-    modifier: Modifier = Modifier,
-) {
-    val valueColor = when {
-        reading == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        reading.isLow -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = readingValue(reading),
-            style = MaterialTheme.typography.titleMedium,
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-private fun readingValue(reading: UtilityReading?): String {
-    if (reading == null) return "—"
-    return if (reading.unit == "元") {
-        String.format(Locale.CHINA, "¥%.2f", reading.balance)
-    } else {
-        String.format(Locale.CHINA, "%.1f %s", reading.balance, reading.unit)
     }
 }
 
@@ -807,7 +1142,7 @@ private fun CountdownPreviewCard(
             Box(
                 modifier = Modifier
                     .size(10.dp)
-                    .clip(RoundedCornerShape(50))
+                    .clip(CircleShape)
                     .background(accent),
             )
             Spacer(Modifier.width(10.dp))
@@ -854,21 +1189,13 @@ private fun greeting(time: LocalTime): String = when (time.hour) {
     else -> "晚上好"
 }
 
-private fun nextClassLabel(sessions: List<CourseSession>, time: LocalTime): String {
-    val ongoing = sessions.firstOrNull { session ->
-        val start = CampusSchedule.forPeriod(session.startPeriod)?.start ?: return@firstOrNull false
-        val end = CampusSchedule.forPeriod(session.endPeriod)?.end ?: start
-        !time.isBefore(start) && !time.isAfter(end)
+private fun readingValue(reading: UtilityReading?): String {
+    if (reading == null) return "—"
+    return if (reading.unit == "元") {
+        String.format(Locale.CHINA, "¥%.2f", reading.balance)
+    } else {
+        String.format(Locale.CHINA, "%.1f %s", reading.balance, reading.unit)
     }
-    if (ongoing != null) return "正在上课 · ${ongoing.courseName}"
-    val next = sessions.firstOrNull { session ->
-        CampusSchedule.forPeriod(session.startPeriod)?.start?.isAfter(time) == true
-    }
-    if (next != null) {
-        val start = CampusSchedule.forPeriod(next.startPeriod)?.start
-        return "${start ?: ""} · ${next.courseName}"
-    }
-    return if (sessions.isNotEmpty()) "今日课程已结束" else "今天没有课"
 }
 
 private fun todoDueLabel(todo: TodoItem, today: LocalDate): String {

@@ -53,13 +53,16 @@ import com.hfutplus.companion.feature.assistant.AssistantScreen
 import com.hfutplus.companion.feature.bills.BillsScreen
 import com.hfutplus.companion.feature.campuscard.PaymentCodeScreen
 import com.hfutplus.companion.feature.countdown.CountdownScreen
+import com.hfutplus.companion.feature.home.HomeDestination
 import com.hfutplus.companion.feature.home.HomeScreen
 import com.hfutplus.companion.feature.onboarding.OnboardingScreen
 import com.hfutplus.companion.feature.onboarding.SetupGuideScreen
+import com.hfutplus.companion.feature.portal.GradesScreen
 import com.hfutplus.companion.feature.portal.PortalSyncMode
 import com.hfutplus.companion.feature.portal.PortalSyncScreen
 import com.hfutplus.companion.feature.recharge.RechargeScreen
 import com.hfutplus.companion.feature.recharge.UtilityRechargeScreen
+import com.hfutplus.companion.feature.settings.SettingsFocus
 import com.hfutplus.companion.feature.settings.SettingsScreen
 import com.hfutplus.companion.feature.study.StudyScreen
 import com.hfutplus.companion.feature.timetable.TimetableScreen
@@ -92,7 +95,7 @@ fun HFUTPlusApp() {
     val currentRoute = backStackEntry?.destination?.route
     val fullScreen = currentRoute == "bills" || currentRoute == "countdown" ||
         currentRoute == "payment-code" || currentRoute == "portal-sync" ||
-        currentRoute == "portal-exam-sync" || currentRoute == "study" ||
+        currentRoute == "portal-exam-sync" || currentRoute == "grades" || currentRoute == "study" ||
         currentRoute?.startsWith("recharge") == true
     val updateState by container.updateRepository.state.collectAsStateWithLifecycle()
     val hasUpdateNotice = updateState is UpdateState.Available ||
@@ -144,6 +147,7 @@ fun HFUTPlusApp() {
             AssistantPage.COUNTDOWN -> navController.navigate("countdown")
             AssistantPage.PORTAL_SYNC -> navController.navigate("portal-sync")
             AssistantPage.PORTAL_EXAM_SYNC -> navController.navigate("portal-exam-sync")
+            AssistantPage.GRADES -> navController.navigate("grades")
             AssistantPage.STUDY -> {
                 container.studyTabRequestStore.request(StudyTab.WORKS)
                 navController.navigate("study")
@@ -152,6 +156,54 @@ fun HFUTPlusApp() {
                 container.studyTabRequestStore.request(StudyTab.YUKETANG)
                 navController.navigate("study")
             }
+        }
+    }
+    fun openHomeDestination(destination: HomeDestination) {
+        when (destination) {
+            HomeDestination.TIMETABLE -> openTab(Dest.TIMETABLE.route)
+            HomeDestination.AGENDA_CALENDAR -> {
+                container.agendaSectionRequestStore.request(AgendaSection.CALENDAR)
+                openTab(Dest.AGENDA.route)
+            }
+            HomeDestination.AGENDA_TODO -> {
+                container.agendaSectionRequestStore.request(AgendaSection.TODO)
+                openTab(Dest.AGENDA.route)
+            }
+            HomeDestination.AGENDA_INBOX -> {
+                container.agendaSectionRequestStore.request(AgendaSection.INBOX)
+                openTab(Dest.AGENDA.route)
+            }
+            HomeDestination.ASSISTANT -> openTab(Dest.ASSISTANT.route)
+            HomeDestination.CAMPUS_CARD_SETTINGS -> {
+                container.settingsFocusRequestStore.request(SettingsFocus.CAMPUS_CARD)
+                openTab(Dest.SETTINGS.route)
+            }
+            HomeDestination.UTILITY_SETTINGS -> {
+                container.settingsFocusRequestStore.request(SettingsFocus.UTILITY)
+                openTab(Dest.SETTINGS.route)
+            }
+            HomeDestination.BILLS -> navController.navigate("bills")
+            HomeDestination.COUNTDOWN -> navController.navigate("countdown")
+            HomeDestination.PAYMENT_CODE -> navController.navigate("payment-code")
+            HomeDestination.STUDY_WORKS -> {
+                container.studyTabRequestStore.request(StudyTab.WORKS)
+                navController.navigate("study")
+            }
+            HomeDestination.STUDY_NOTICES -> {
+                container.studyTabRequestStore.request(StudyTab.NOTICES)
+                navController.navigate("study")
+            }
+            HomeDestination.STUDY_COURSEWARE -> {
+                container.studyTabRequestStore.request(StudyTab.COURSEWARE)
+                navController.navigate("study")
+            }
+            HomeDestination.STUDY_YUKETANG -> {
+                container.studyTabRequestStore.request(StudyTab.YUKETANG)
+                navController.navigate("study")
+            }
+            HomeDestination.GRADES -> navController.navigate("grades")
+            HomeDestination.PORTAL_SYNC -> navController.navigate("portal-sync")
+            HomeDestination.PORTAL_EXAM_SYNC -> navController.navigate("portal-exam-sync")
         }
     }
 
@@ -295,20 +347,7 @@ fun HFUTPlusApp() {
                 composable(Dest.HOME.route) {
                     HomeScreen(
                         container = container,
-                        onOpenTimetable = { openTab(Dest.TIMETABLE.route) },
-                        onOpenAgenda = {
-                            container.agendaSectionRequestStore.request(AgendaSection.CALENDAR)
-                            openTab(Dest.AGENDA.route)
-                        },
-                        onOpenTodos = {
-                            container.agendaSectionRequestStore.request(AgendaSection.TODO)
-                            openTab(Dest.AGENDA.route)
-                        },
-                        onOpenAssistant = { openTab(Dest.ASSISTANT.route) },
-                        onOpenSettings = { openTab(Dest.SETTINGS.route) },
-                        onOpenBills = { navController.navigate("bills") },
-                        onOpenCountdown = { navController.navigate("countdown") },
-                        onOpenPaymentCode = { navController.navigate("payment-code") },
+                        onNavigate = ::openHomeDestination,
                     )
                 }
                 composable(Dest.TIMETABLE.route) {
@@ -343,6 +382,7 @@ fun HFUTPlusApp() {
                         onOpenPaymentCode = { navController.navigate("payment-code") },
                         onOpenPortalSync = { navController.navigate("portal-sync") },
                         onOpenPortalExamSync = { navController.navigate("portal-exam-sync") },
+                        onOpenGrades = { navController.navigate("grades") },
                         onOpenStudy = { navController.navigate("study") },
                         onOpenOnboarding = { replayOnboarding = true },
                         onOpenSetupGuide = { replaySetupGuide = true },
@@ -376,6 +416,13 @@ fun HFUTPlusApp() {
                     StudyScreen(
                         container = container,
                         onBack = { navController.popBackStack() },
+                    )
+                }
+                composable("grades") {
+                    GradesScreen(
+                        container = container,
+                        onBack = { navController.popBackStack() },
+                        onOpenPortalSync = { navController.navigate("portal-sync") },
                     )
                 }
                 composable("bills") {

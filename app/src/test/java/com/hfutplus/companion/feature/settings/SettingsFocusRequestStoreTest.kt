@@ -27,6 +27,7 @@ class SettingsFocusRequestStoreTest {
         }
         assertEquals(SettingsSection.SEMESTER, SettingsFocus.SEMESTER.section)
         assertEquals(SettingsSection.CAMPUS_CARD, SettingsFocus.CAMPUS_CARD.section)
+        assertEquals(SettingsSection.UTILITY, SettingsFocus.UTILITY.section)
         assertEquals(SettingsSection.NOTIFICATIONS, SettingsFocus.NOTIFICATIONS.section)
         assertEquals(SettingsSection.ASSISTANT, SettingsFocus.ASSISTANT.section)
     }

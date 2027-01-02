@@ -110,7 +110,7 @@ fun PortalSyncScreen(
         PortalSyncMode.TIMETABLE -> listOf(
             "这里使用你本人的学校统一身份认证，只读取教务系统课表。",
             "密码只在本次登录时提交，不保存；登录 Cookie 用 Android Keystore 加密保存在本机。",
-            "应用不会代你选课、退课、查成绩或修改教务数据；同步前会先给你看差异。",
+            "应用不会代你选课、退课或修改教务数据；课表、考试、成绩都只读，成绩需要你在成绩单页主动打开。",
             "连续输错密码或验证码会触发学校的短时冻结，请确认验证码后再提交。",
         )
         PortalSyncMode.EXAMS -> listOf(
